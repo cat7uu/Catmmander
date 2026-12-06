@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catmmander</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== MAIN MENU ===== -->
+  <section id="screen-menu" class="screen active">
+    <div class="menu-box">
+      <div class="logo">
+        <div class="cat-art big"></div>
+        <h1>CATMMANDER</h1>
+        <p class="tag">Nuclear strategy. One very serious cat.</p>
+      </div>
+      <button class="menu-btn" data-action="play">Play</button>
+      <button class="menu-btn" data-action="settings">Settings</button>
+      <button class="menu-btn" data-action="exit">Exit</button>
+    </div>
+  </section>
+
+  <!-- ===== SETTINGS ===== -->
+  <section id="screen-settings" class="screen">
+    <div class="menu-box wide">
+      <h2>Settings</h2>
+      <div class="settings-grid">
+        <h3>Audio</h3>
+        <label>Master volume <input type="range" min="0" max="100" data-setting="master"><span class="val"></span></label>
+        <label>Music volume <input type="range" min="0" max="100" data-setting="music"><span class="val"></span></label>
+        <label>Sound effects <input type="range" min="0" max="100" data-setting="sfx"><span class="val"></span></label>
+        <h3>Graphics</h3>
+        <label>Graphics quality
+          <select data-setting="graphics">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label>Animations <input type="checkbox" data-setting="animations"></label>
+        <label>Show country names <input type="checkbox" data-setting="labels"></label>
+        <label>Fullscreen <button type="button" class="small-btn" data-action="fullscreen">Toggle</button></label>
+        <h3>Gameplay</h3>
+        <label>Text size
+          <select data-setting="textSize">
+            <option value="small">Small</option>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        <label>Show turn report automatically <input type="checkbox" data-setting="autoReport"></label>
+      </div>
+      <div class="row">
+        <button class="menu-btn" data-action="reset-settings">Reset to defaults</button>
+        <button class="menu-btn" data-action="settings-back">Back</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== MODE SELECT ===== -->
+  <section id="screen-mode" class="screen">
+    <div class="menu-box">
+      <h2>Choose difficulty</h2>
+      <button class="choice-card" data-action="mode" data-mode="normal">
+        <strong>Normal mode</strong>
+        <span>More starting money. The world stays calm for longer.</span>
+      </button>
+      <button class="choice-card danger" data-action="mode" data-mode="hard">
+        <strong>Hard mode</strong>
+        <span>Less money, tougher invasions, and a rival with a very itchy trigger finger.</span>
+      </button>
+      <button class="menu-btn" data-action="back" data-to="menu">Back</button>
+    </div>
+  </section>
+
+  <!-- ===== SIDE SELECT ===== -->
+  <section id="screen-side" class="screen">
+    <div class="menu-box">
+      <h2>Who do you command?</h2>
+      <div class="row">
+        <button class="choice-card side usa" data-action="side" data-side="usa">
+          <span class="flag">★</span>
+          <strong>America</strong>
+          <span>Rich in allies and trade. Rival: China.</span>
+        </button>
+        <button class="choice-card side china" data-action="side" data-side="china">
+          <span class="flag">★</span>
+          <strong>China</strong>
+          <span>Huge industry and population. Rival: America.</span>
+        </button>
+      </div>
+      <button class="menu-btn" data-action="back" data-to="mode">Back</button>
+    </div>
+  </section>
+
+  <!-- ===== GAME ===== -->
+  <section id="screen-game" class="screen">
+    <header id="topbar">
+      <div class="hud-group">
+        <div class="hud-item" id="hud-side"></div>
+        <div class="hud-item" id="hud-money" title="Treasury"></div>
+        <div class="hud-item" id="hud-nukes" title="Nuclear weapons"></div>
+        <div class="hud-item" id="hud-integrity" title="How intact your country is"></div>
+      </div>
+      <div class="hud-group center">
+        <div id="defcon" title="DEFCON: 5 is peace, 1 is nuclear war"></div>
+        <div id="hud-date"></div>
+      </div>
+      <div class="hud-group right">
+        <button class="top-btn" id="btn-research" data-action="research">Research <span id="hud-research"></span></button>
+        <button class="top-btn" id="btn-progress" data-action="progress">Progress</button>
+        <button class="top-btn go" id="btn-next" data-action="next-turn">Next Turn ▶</button>
+        <button class="top-btn" data-action="game-menu" title="Menu">☰</button>
+      </div>
+    </header>
+    <main id="game-main">
+      <div id="map-wrap">
+        <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+        <div id="legend"></div>
+      </div>
+      <aside id="sidebar">
+        <button id="phone" data-action="phone" title="Red phone: hotline to your rival">
+          <svg viewBox="0 0 120 90" aria-hidden="true">
+            <path d="M20 80 L30 45 Q60 35 90 45 L100 80 Z" fill="#b91c1c" stroke="#450a0a" stroke-width="3"/>
+            <rect x="44" y="52" width="32" height="20" rx="4" fill="#7f1d1d"/>
+            <g fill="#fca5a5"><circle cx="52" cy="58" r="2.5"/><circle cx="60" cy="58" r="2.5"/><circle cx="68" cy="58" r="2.5"/><circle cx="52" cy="66" r="2.5"/><circle cx="60" cy="66" r="2.5"/><circle cx="68" cy="66" r="2.5"/></g>
+            <path class="handset" d="M12 32 Q10 18 24 16 L96 16 Q110 18 108 32 L96 36 Q92 26 84 28 L36 28 Q28 26 24 36 Z" fill="#dc2626" stroke="#450a0a" stroke-width="3"/>
+          </svg>
+          <span>Red Phone</span>
+          <b id="phone-badge" class="badge hidden">!</b>
+        </button>
+        <button id="cabinet" data-action="cabinet" title="File cabinet: Research, Diplomacy, Economy">
+          <svg viewBox="0 0 90 120" aria-hidden="true">
+            <rect x="8" y="6" width="74" height="108" rx="4" fill="#6b7280" stroke="#1f2937" stroke-width="3"/>
+            <g fill="#9ca3af" stroke="#1f2937" stroke-width="2">
+              <rect x="15" y="13" width="60" height="30" rx="2"/><rect x="15" y="47" width="60" height="30" rx="2"/><rect x="15" y="81" width="60" height="28" rx="2"/>
+            </g>
+            <g fill="#374151"><rect x="37" y="24" width="16" height="5" rx="2"/><rect x="37" y="58" width="16" height="5" rx="2"/><rect x="37" y="91" width="16" height="5" rx="2"/></g>
+            <g fill="#f5f5dc"><rect x="25" y="16" width="14" height="6"/><rect x="25" y="50" width="14" height="6"/><rect x="25" y="84" width="14" height="6"/></g>
+          </svg>
+          <span>File Cabinet</span>
+        </button>
+        <div id="log-box">
+          <h4>Recent</h4>
+          <ul id="log"></ul>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ===== EXIT ===== -->
+  <section id="screen-exit" class="screen">
+    <div class="menu-box">
+      <div class="cat-art big sleepy"></div>
+      <h2>Signing off, Commander.</h2>
+      <p>You have left the game. Your browser may not let a page close itself, so you can just close this tab.</p>
+      <button class="menu-btn" data-action="back" data-to="menu">Back to main menu</button>
+    </div>
+  </section>
+
+  <!-- ===== MODAL ===== -->
+  <div id="modal" class="hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button class="close-btn" data-action="close-modal" aria-label="Close">×</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===== CAT GUIDE ===== -->
+  <div id="cat-guide" class="hidden">
+    <div class="cat-art"></div>
+    <div class="bubble">
+      <div id="cat-text"></div>
+      <div id="cat-buttons" class="row"></div>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+  <div id="toast"></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
