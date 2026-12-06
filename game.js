@@ -511,6 +511,8 @@ function buildMap() {
       <rect width="6" height="6" style="fill:var(--r)" fill-opacity=".25"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--r)" stroke-width="3"/></pattern>
     <pattern id="hatch-o" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <rect width="6" height="6" fill="#6b7280" fill-opacity=".45"/><line x1="0" y1="0" x2="0" y2="6" stroke="#1f2937" stroke-width="2.5"/></pattern>
+    <pattern id="hatch-war" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#ff2d2d" stroke-opacity=".55" stroke-width="1.6"/></pattern>
     <radialGradient id="ocean-grad" cx="40%" cy="35%" r="70%"><stop offset="0%" stop-color="#11405a"/><stop offset="100%" stop-color="#04121b"/></radialGradient>
     <radialGradient id="atmo-grad" r="50%"><stop offset="86%" stop-color="#4ade80" stop-opacity=".22"/><stop offset="100%" stop-color="#4ade80" stop-opacity="0"/></radialGradient>
   </defs>

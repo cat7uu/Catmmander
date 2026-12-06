@@ -236,48 +236,163 @@ function ensureWarLoop() {
     if ($('#screen-game').classList.contains('active')) renderWarOnly();
   }, 90);
 }
+// ---------- Spherical helpers ----------
+const R2D = 180 / Math.PI, D2R = Math.PI / 180;
+function bearing(a, b) {
+  const f1 = a[1] * D2R, f2 = b[1] * D2R, dl = (b[0] - a[0]) * D2R;
+  return Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl));
+}
+function destination(a, brg, dist) {
+  const f1 = a[1] * D2R, l1 = a[0] * D2R;
+  const f2 = Math.asin(Math.sin(f1) * Math.cos(dist) + Math.cos(f1) * Math.sin(dist) * Math.cos(brg));
+  const l2 = l1 + Math.atan2(Math.sin(brg) * Math.sin(dist) * Math.cos(f1), Math.cos(dist) - Math.sin(f1) * Math.sin(f2));
+  return [((l2 * R2D + 540) % 360) - 180, f2 * R2D];
+}
+function angDiff(a, b) { let d = Math.abs(a - b) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; }
+function sampleInside(feature, n) {
+  const b = d3.geoBounds(feature), pts = [];
+  let l0 = b[0][0], l1 = b[1][0];
+  if (l1 < l0) l1 += 360;
+  for (let i = 0; i < n * 40 && pts.length < n; i++) {
+    const p = [((l0 + Math.random() * (l1 - l0) + 540) % 360) - 180, b[0][1] + Math.random() * (b[1][1] - b[0][1])];
+    if (d3.geoContains(feature, p)) pts.push(p);
+  }
+  return pts;
+}
+function along(path, t) {
+  // position at fraction t along a list of points
+  const segs = [];
+  let tot = 0;
+  for (let i = 1; i < path.length; i++) { const d = d3.geoDistance(path[i - 1], path[i]); segs.push(d); tot += d; }
+  let want = clamp(t, 0, 1) * tot;
+  for (let i = 0; i < segs.length; i++) {
+    if (want <= segs[i] || i === segs.length - 1) return d3.geoInterpolate(path[i], path[i + 1])(segs[i] ? clamp(want / segs[i], 0, 1) : 1);
+    want -= segs[i];
+  }
+  return path[path.length - 1];
+}
+
+// ---------- Divisions: each flag has its own route into the country ----------
+function ensureDivs(w) {
+  if (w.divs) return;
+  const feature = COUNTRIES.find(d => d.id === w.c).feature;
+  const n = clamp(Math.round(w.my / 9), 3, 12);
+  // objectives: real cities first, then random places inside the country
+  const cities = (window.CITIES || []).map(c => [c[1], c[2]]).filter(p => d3.geoContains(feature, p));
+  const pts = cities.concat(sampleInside(feature, 80));
+  if (!pts.length) pts.push(w.B);
+  const axis = bearing(w.E, w.B);
+  const scored = pts.map(p => ({ p, b: bearing(w.E, p), d: d3.geoDistance(w.E, p) }));
+  // spread the divisions across the directions the country lies in
+  const spread = Math.min(Math.PI * 0.9, Math.max(0.5, ...scored.map(x => angDiff(x.b, axis))));
+  // starting points along the border near the landing / crossing point
+  const border = ringPoints(feature, 1).filter(p => d3.geoDistance(p, w.E) < Math.max(0.02, Math.min(0.06, scored.reduce((m, x) => Math.max(m, x.d), 0) * 0.35)));
+  w.divs = [];
+  for (let k = 0; k < n; k++) {
+    const target = axis + (n === 1 ? 0 : (k / (n - 1) - 0.5) * 2 * spread * 0.85);
+    const sector = scored.filter(x => angDiff(x.b, target) < spread / n + 0.25);
+    const pool = sector.length ? sector : scored;
+    const obj = pool.reduce((a, x) => (x.d > a.d ? x : a), pool[0]).p;
+    const mids = pool.filter(x => x.d < d3.geoDistance(w.E, obj) * 0.7 && x.d > 0.002);
+    const mid = mids.length ? pick(mids).p : d3.geoInterpolate(w.E, obj)(0.5);
+    const start = border.length ? border[Math.floor((k + 0.5) / n * border.length)] : w.E;
+    w.divs.push({ path: [start, mid, obj], speed: rand(0.78, 1.15), ph: Math.random() * 6.28 });
+  }
+}
+function divT(w, d, now) {
+  const base = clamp(w.shown, 0, 100) / 100;
+  if (base >= 0.999) return 1;
+  const wig = Math.sin(now / 1700 + d.ph) * 0.012;
+  return clamp(base * d.speed + wig, 0.02, 1);
+}
+// The occupied zone: a shape stretched around where each division has reached
+function occupiedZone(w, positions) {
+  const reach = positions.map(p => ({ b: bearing(w.E, p), d: d3.geoDistance(w.E, p) }));
+  const maxD = Math.max(0.004, ...reach.map(r => r.d));
+  const ring = [];
+  for (let i = 0; i < 72; i++) {
+    const th = i / 72 * 2 * Math.PI;
+    let sw = 0, sd = 0;
+    for (const r of reach) { const wt = Math.exp(-Math.pow(angDiff(th, r.b) / 0.45, 2)) + 0.002; sw += wt; sd += wt * r.d; }
+    const d = Math.max(maxD * 0.22, (sd / sw) * 1.12 + 0.004);
+    ring.push(destination(w.E, th, d));
+  }
+  ring.push(ring[0]);
+  let poly = { type: 'Polygon', coordinates: [ring] };
+  if (d3.geoArea(poly) > 2 * Math.PI) poly = { type: 'Polygon', coordinates: [ring.slice().reverse()] };
+  return poly;
+}
+
 function warLayer(now) {
   if (!G || !G.wars || !G.wars.length) return '';
   let out = '';
   const zs = clamp(Math.sqrt(Globe.zoom), 1, 2.4);
+  const fw = 10 * zs;
   for (const w of G.wars) {
-    // smooth movement of the front line
-    if (w.blitz) w.shown = clamp((now - w.t0) / 3600 * 100, 0, 100);
-    else w.shown += (Math.max(0, w.progress) - w.shown) * 0.06;
-    const F = d3.geoInterpolate(w.E, w.B)(clamp(w.shown, 0, 100) / 100 * 0.92);
-    const arrow = Globe.path({ type: 'LineString', coordinates: [w.A, w.E, F] });
+    ensureDivs(w);
+    if (w.blitz) w.shown = clamp((now - w.t0) / 3800 * 100, 0, 100);
+    else w.shown += (Math.max(0, w.progress) - w.shown) * 0.05;
+    const c = C(w.c), id = w.c.replace(/[^a-z0-9-]/gi, '');
+    const done = w.won || w.shown >= 99.5;
+    const d = COUNTRIES.find(x => x.id === w.c);
+    const feat = Globe.hi && Globe.zoom >= 2 && Globe.hi[w.c] ? Globe.hi[w.c] : d.feature;
+    const cpath = Globe.path(feat);
+    // sea landing / border crossing arrow
+    const arrow = Globe.path({ type: 'LineString', coordinates: [w.A, w.E] });
     if (arrow) out += `<path class="war-arrow" d="${arrow}" style="stroke:${P().color}"/>`;
-    if (!visible(F)) continue;
-    const pF = Globe.proj(F), pA = Globe.proj(w.A), pB = visible(w.B) ? Globe.proj(w.B) : null;
-    let dx = (pB ? pB[0] : pF[0]) - pA[0], dy = (pB ? pB[1] : pF[1]) - pA[1];
-    const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-    const px = -dy, py = dx;
-    const s = 15 * zs, fw = 11 * zs;
-    const c = C(w.c);
-    const nMine = clamp(Math.round(w.my / 9), 2, 12);
-    const nEn = w.blitz ? clamp(Math.round(w.en / 4 * (1 - w.shown / 100)), 0, 6) : clamp(Math.round(w.en / 9), 1, 12);
-    const place = (n, side, id, cls) => {
-      const cols = Math.min(4, n);
-      for (let i = 0; i < n; i++) {
-        const row = Math.floor(i / cols), col = i % cols;
-        const off = (col - (cols - 1) / 2) * s;
-        const back = 10 * zs + row * s * 0.9;
-        const x = pF[0] + side * dx * back + px * off, y = pF[1] + side * dy * back + py * off;
-        out += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="bob" style="animation-delay:${((i * 0.17) % 1).toFixed(2)}s">${flagToken(id, fw, cls)}</g></g>`;
+    const pos = w.divs.map(dv => along(dv.path, divT(w, dv, now)));
+    // occupied land, outlined in red
+    if (cpath) {
+      const zpath = done ? cpath : Globe.path(occupiedZone(w, pos));
+      if (zpath) {
+        out += `<clipPath id="wc-${id}"><path d="${cpath}"/></clipPath><clipPath id="wz-${id}"><path d="${zpath}"/></clipPath>`;
+        out += `<path class="occ-zone" d="${zpath}" clip-path="url(#wc-${id})" style="fill:${P().color}"/>`;
+        out += `<path class="occ-hatch" d="${zpath}" clip-path="url(#wc-${id})"/>`;
+        if (!done) out += `<path class="occ-front" d="${zpath}" clip-path="url(#wc-${id})"/>`;
+        out += `<path class="occ-border" d="${cpath}" clip-path="url(#wz-${id})"/>`;
       }
-    };
-    place(nEn, 1, c.id, 'enemy');
-    place(nMine, -1, G.side, 'mine');
-    // battle flashes along the front
-    if (!w.won && !(w.blitz && w.shown >= 100)) {
-      const tick = Math.floor(now / 280);
-      for (let k = 0; k < 3; k++) {
-        const r = Math.sin((tick + k * 7.3) * 12.9898) * 43758.5453; const f = r - Math.floor(r);
-        const off = (f - 0.5) * s * 4, x = pF[0] + px * off + dx * (f * 6 - 3), y = pF[1] + py * off + dy * (f * 6 - 3);
-        out += `<circle class="blast-small" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(3 + f * 5) * zs}"/>`;
+    }
+    // each division's own route
+    const alive = Math.max(1, Math.min(w.divs.length, Math.round(w.my / 9)));
+    w.divs.forEach((dv, k) => {
+      if (k >= alive) return;
+      const t = divT(w, dv, now);
+      const trail = [];
+      for (let i = 0; i <= 8; i++) trail.push(along(dv.path, t * i / 8));
+      const tp = Globe.path({ type: 'LineString', coordinates: trail });
+      if (tp) out += `<path class="div-trail" d="${tp}" style="stroke:${P().color}"/>`;
+    });
+    // enemy divisions dig in just ahead of yours
+    const enemyN = done ? 0 : clamp(Math.round(w.en / 9), 1, 12);
+    const marks = [];
+    for (let k = 0; k < enemyN; k++) {
+      const dv = w.divs[k % w.divs.length];
+      const t = divT(w, dv, now) + 0.07 + 0.08 * Math.floor(k / w.divs.length);
+      if (t >= 1) continue;
+      marks.push({ ll: along(dv.path, t), id: c.id, cls: 'enemy', k });
+    }
+    w.divs.forEach((dv, k) => { if (k < alive) marks.push({ ll: pos[k], id: G.side, cls: 'mine', k }); });
+    // draw farther ones first so nearer flags overlap them
+    const drawn = marks.filter(m => visible(m.ll)).map(m => ({ ...m, p: Globe.proj(m.ll) })).sort((a, b) => a.p[1] - b.p[1]);
+    for (const m of drawn) {
+      const wob = Math.sin(now / 600 + m.k * 1.7) * 1.2;
+      out += `<g transform="translate(${(m.p[0] + wob).toFixed(1)},${m.p[1].toFixed(1)})"><g class="bob" style="animation-delay:${((m.k * 0.23) % 1).toFixed(2)}s">${flagToken(m.id, fw, m.cls)}</g></g>`;
+    }
+    // fighting where the two sides meet
+    if (!done) {
+      const tick = Math.floor(now / 260);
+      for (let k = 0; k < Math.min(4, alive); k++) {
+        const r = Math.sin((tick + k * 7.3) * 12.9898) * 43758.5453, f = r - Math.floor(r);
+        if (f < 0.35) continue;
+        const dv = w.divs[(tick + k) % alive];
+        const ll = along(dv.path, divT(w, dv, now) + 0.035);
+        if (!visible(ll)) continue;
+        const q = Globe.proj(ll);
+        out += `<circle class="blast-small" cx="${(q[0] + (f - 0.5) * 8).toFixed(1)}" cy="${(q[1] - 6 + f * 4).toFixed(1)}" r="${((2 + f * 4) * zs).toFixed(1)}"/>`;
       }
-    } else if (pB) {
-      out += `<g transform="translate(${pB[0].toFixed(1)},${pB[1].toFixed(1)})" class="victory-flag">${flagToken(G.side, 24 * zs, 'mine big')}</g>`;
+    } else if (visible(w.B)) {
+      const pB = Globe.proj(w.B);
+      out += `<g transform="translate(${pB[0].toFixed(1)},${pB[1].toFixed(1)})" class="victory-flag">${flagToken(G.side, 22 * zs, 'mine big')}</g>`;
     }
   }
   return out;
