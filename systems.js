@@ -309,7 +309,7 @@ function takeoverDecision(k) {
   return {
     title: T[0], icon: PATH_INFO[k].icon, text: T[1] + `<br><br><b>Effect:</b> ${PATH_INFO[k].take}`,
     options: [
-      { label: T[2], note: 'New leader', fn: () => replaceLeader(k) },
+      { label: T[2], note: k === 'intel' ? 'You choose the new leader' : 'New leader', fn: () => (k === 'intel' ? G.queue.unshift(leaderPickDecision()) : replaceLeader(k)) },
       { label: 'Refuse', note: `${N[k]} -40`, fn: () => { G.paths[k] = 60; G.takeoverAsked[k] = false; } },
     ],
   };

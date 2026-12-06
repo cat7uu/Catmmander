@@ -7,3 +7,4 @@
 - `cities.js` – city names and approximate coordinates, compiled for this game
 
 General portraits in `img/generals/` are public-domain photos from Wikimedia Commons; see `img/generals/CREDITS.md`.
+- `flags.js` and `img/flags/` – country flags from flag-icons by Panayiotis Lipiridis (MIT license, https://github.com/lipis/flag-icons), shrunk to small PNGs; ISO code table from i18n-iso-countries (MIT)

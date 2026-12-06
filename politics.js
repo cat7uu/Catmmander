@@ -41,6 +41,7 @@ function weeklyStability(net) {
   if (occ > 4) f.push([`Too many occupations (${occ})`, -(occ - 4) * 0.5]);
   if (G.leader.path === 'military' || G.leader.path === 'intel') f.push([`Unelected ${N[G.leader.path]} regime`, -1]);
   if (G.leader.path === 'diplo') f.push(['Peace government', 1]);
+  if (G.leader.perk === 'unifier') f.push(['A unifying leader', 1]);
   if (G.regime && G.regime !== 'gov') f.push(['Post-war government still fragile', -0.5]);
   if (G.mode === 'hard') f.push(['Hard times', -0.5]);
   if (G.stability > 62) f.push([G.stability > 80 ? 'High expectations' : 'Complacency', -Math.round((G.stability - 62) / 6 * 2) / 2]);
@@ -380,7 +381,10 @@ function rollDecisionV2() {
 // ---------- Smoother decision popups ----------
 function showNextDecisionV2() {
   if (!G || G.over) return;
+  // never cover a window that is already open; it will be shown when that one closes
+  if (!$('#modal').classList.contains('hidden')) return;
   if (G.civilWarPending) { G.civilWarPending = false; startCivilWar(); return; }
+  if (G.pendingPeace) { openPeace(G.pendingPeace); return; }
   const d = G.queue.shift();
   if (!d) return;
   G.currentDecision = d;
@@ -483,6 +487,9 @@ const FACTIONS = {
     { key: 'region', name: 'Pacific States Union', short: 'Pacific Union', ideo: 'Regional secessionists', color: '#10b981', icon: '🌲',
       desc: 'West Coast states that declared independence when Washington collapsed. Rich, tech-powered and mostly interested in being left alone.',
       cities: ['Los Angeles', 'San Francisco', 'San Diego', 'Seattle', 'Portland', 'Las Vegas', 'Honolulu'], power: 22, support: 38, rich: true },
+    { key: 'intel', name: 'National Security Directorate', short: 'Directorate', ideo: 'CIA-led emergency council', color: '#a855f7', icon: '🕵️',
+      desc: 'The CIA refuses to take orders from anyone and runs its own shadow government from Langley. Few cities, but it fights with spies, sabotage and coups. The more power you gave the CIA, the stronger it is.',
+      cities: [['Langley', -77.15, 38.95, 1], ['Norfolk', -76.29, 36.85, 2], ['Raleigh', -78.64, 35.78, 2]], power: 14, support: 18, covert: true },
   ],
   china: [
     { key: 'gov', name: 'Central Government', short: 'Party Center', ideo: 'Party loyalists', color: '#ef4444', icon: '🏛️',
@@ -497,15 +504,21 @@ const FACTIONS = {
     { key: 'region', name: 'Southern Provinces Federation', short: 'Southern Federation', ideo: 'Reformist federalists', color: '#10b981', icon: '⛵',
       desc: 'Wealthy coastal provinces that want a federal, market-friendly China and trade with the world.',
       cities: ['Shanghai', 'Guangzhou', 'Shenzhen', 'Hong Kong', 'Hangzhou', 'Xiamen'], power: 22, support: 36, rich: true },
+    { key: 'intel', name: 'State Security Council', short: 'Security Council', ideo: 'MSS-led emergency council', color: '#a855f7', icon: '🕵️',
+      desc: 'The Ministry of State Security seizes several provincial capitals and rules through informers and secret police. Few cities, but it fights with spies, sabotage and coups. The more power you gave the MSS, the stronger it is.',
+      cities: [['Zhengzhou', 113.62, 34.75, 1], ['Jinan', 117.0, 36.65, 2], ['Hefei', 117.23, 31.82, 2]], power: 14, support: 18, covert: true },
   ],
 };
 const FACTION_LEADERS = {
-  usa: { left: 'Dana Reyes', right: 'Gen. Wade Brannock', region: 'Gov. Elena Park' },
-  china: { left: 'Wei Hongbo', right: 'Gen. Lu Zhenhai', region: 'Gov. Lin Meixiu' },
+  usa: { left: 'Dana Reyes', right: 'Gen. Wade Brannock', region: 'Gov. Elena Park', intel: 'Director Alan Voss' },
+  china: { left: 'Wei Hongbo', right: 'Gen. Lu Zhenhai', region: 'Gov. Lin Meixiu', intel: 'Minister Kong Deshan' },
 };
 const CW_CAPITAL = { usa: 'Washington, D.C.', china: 'Beijing' };
 
-function cityInfo(name) { const c = CITIES.find(x => x[0] === name); return c ? { name, ll: [c[1], c[2]], w: c[3] === 1 ? 2 : 1 } : null; }
+function cityInfo(name) {
+  if (Array.isArray(name)) return { name: name[0], ll: [name[1], name[2]], w: name[3] === 1 ? 2 : 1 };
+  const c = CITIES.find(x => x[0] === name); return c ? { name, ll: [c[1], c[2]], w: c[3] === 1 ? 2 : 1 } : null;
+}
 function cwFaction(key) { return G.civilWar.factions.find(f => f.key === key); }
 function cwWeight(key) { return G.civilWar.cities.filter(c => c.owner === key).reduce((s, c) => s + c.w, 0); }
 function cwTotal() { return G.civilWar.cities.reduce((s, c) => s + c.w, 0); }
@@ -523,7 +536,7 @@ function startCivilWar() {
     </div>`).join('');
   Sound.alarm();
   openModal('🔥 The nation has collapsed', `
-    <div class="cw-intro"><p><b>${esc(P().name)} has fallen into civil war.</b> The government lost control as stability hit zero. Four factions now fight over the country's cities.</p>
+    <div class="cw-intro"><p><b>${esc(P().name)} has fallen into civil war.</b> The government lost control as stability hit zero. Five factions now fight over the country's cities.</p>
     <p class="note">Choose your side. Win by holding two thirds of the country, or by being the last faction standing. Lose every city and the game is over.</p></div>
     <div class="cards">${cards}</div>`, { locked: true });
 }
@@ -535,7 +548,8 @@ function pickFaction(key) {
     side: key, started: G.turn, order: null, log: [],
     factions: defs.map(f => ({ key: f.key, name: f.name, short: f.short, color: f.color, icon: f.icon, ideo: f.ideo,
       leader: f.key === 'gov' ? G.leader.name : FACTION_LEADERS[G.side][f.key],
-      power: f.power + (f.key === key ? 6 : 0) + (f.key === 'gov' ? Math.round(landPower() * 0.15) : 0), support: f.support, rich: !!f.rich })),
+      power: f.power + (f.key === key ? 6 : 0) + (f.key === 'gov' ? Math.round(landPower() * 0.15) : 0) + (f.covert ? Math.round(G.paths.intel * 0.15) : 0),
+      support: f.support + (f.covert ? Math.round(G.paths.intel * 0.1) : 0), rich: !!f.rich, covert: !!f.covert })),
     cities,
   };
   const me = cwFaction(key);
@@ -579,15 +593,19 @@ function openWarRoom() {
       <button class="btn ${isOn('recruit')}" data-action="cw-order" data-type="recruit" ${G.money < 20 ? 'disabled' : ''}>🪖 Recruit volunteers ($20B): +8 power</button>
       <button class="btn ${isOn('propaganda')}" data-action="cw-order" data-type="propaganda" ${G.money < 10 ? 'disabled' : ''}>📣 Propaganda ($10B): +10 support</button>
       <button class="btn ${isOn('foreign')}" data-action="cw-order" data-type="foreign">🌍 Ask foreign powers for help</button>
+      ${me.covert ? others.map(f => `<button class="btn ${ord && ord.type === 'sabotage' && ord.f === f.key ? 'primary' : ''}" data-action="cw-order" data-type="sabotage" data-f="${f.key}" ${G.money < 10 ? 'disabled' : ''}>💣 Sabotage ${esc(f.short)} ($10B)</button>`).join('') : ''}
       ${negoBtns}
     </div>
-    <h4>Or attack a city <small class="note">(★ = major city, harder to take)</small></h4>
+    <h4>${me.covert ? 'Or stage a coup in a city ($15B, no battle)' : 'Or attack a city'} <small class="note">(★ = major city, harder to take)</small></h4>
     <div class="cw-cities">${attackBtns || '<p class="note">No enemy cities left.</p>'}</div>
     ${cw.log.length ? `<h4>Recent battles</h4><ul class="cw-log">${cw.log.slice(0, 6).map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`);
 }
 function setOrder(b) {
   const cw = G.civilWar, t = b.dataset.type;
   const labels = { recruit: 'Recruit volunteers', propaganda: 'Propaganda campaign', foreign: 'Seek foreign help' };
+  const me = cwFaction(cw.side);
+  if (t === 'attack' && me.covert) { cw.order = { type: 'coup', city: b.dataset.city, label: `Stage a coup in ${b.dataset.city} ($15B)` }; toast(`Order set: ${cw.order.label}. Press Next Turn.`); openWarRoom(); return; }
+  if (t === 'sabotage') { cw.order = { type: t, f: b.dataset.f, label: `Sabotage the ${cwFaction(b.dataset.f).short}` }; toast(`Order set: ${cw.order.label}. Press Next Turn.`); openWarRoom(); return; }
   if (t === 'attack') cw.order = { type: t, city: b.dataset.city, label: `Attack ${b.dataset.city}` };
   else if (t === 'talks') cw.order = { type: t, f: b.dataset.f, label: `Offer a deal to ${cwFaction(b.dataset.f).short}` };
   else cw.order = { type: t, label: labels[t] };
@@ -635,6 +653,19 @@ function civilWarTurn() {
         cwNote(`The ${f.name} agrees to join you!`, `${f.short} lays down arms and joins the ${me.short}`);
       } else if (f) { me.support = Math.max(5, me.support - 3); cwNote(`The ${f.short} rejects your offer.`); }
     }
+    if (ord.type === 'sabotage' && G.money >= 10) {
+      const f = cwFaction(ord.f); G.money -= 10;
+      if (chance(0.75)) { f.power = Math.max(4, f.power - randi(8, 13)); f.support = Math.max(5, f.support - 5); cwNote(`Your agents blow up ${f.short} weapons depots.`, `Mystery explosions rock ${f.short} arsenals`); }
+      else { me.support = Math.max(5, me.support - 6); cwNote(`Your saboteurs are caught by the ${f.short}.`); }
+    }
+    if (ord.type === 'coup' && G.money >= 15) {
+      const city = cw.cities.find(c => c.name === ord.city); G.money -= 15;
+      if (city && city.owner !== cw.side) {
+        const from = cwFaction(city.owner);
+        if (chance(clamp(0.35 + me.support / 150 + G.paths.intel / 400 - (city.w > 1 ? 0.15 : 0), 0.15, 0.8))) { city.owner = cw.side; cwNote(`A coup hands ${city.name} to your agents without a shot fired.`, `Coup in ${city.name}: ${me.short} takes control`); }
+        else { me.power = Math.max(4, me.power - 3); cwNote(`The coup in ${city.name} fails; your agents are rounded up by the ${from.short}.`); }
+      }
+    }
     if (ord.type === 'attack') {
       const city = cw.cities.find(c => c.name === ord.city);
       if (city && city.owner !== cw.side) {
@@ -650,6 +681,11 @@ function civilWarTurn() {
     if (f.key === cw.side) continue;
     if (chance(0.35)) { f.power += randi(3, 6); continue; }
     const targets = cw.cities.filter(c => c.owner !== f.key);
+    if (f.covert && targets.length && chance(0.45)) {
+      const city = pick(targets.filter(c => c.w === 1).concat(targets).slice(0, 10));
+      if (chance(0.4)) { const was = cwFaction(city.owner); city.owner = f.key; cwNote(`A ${f.short} coup seizes ${city.name} from the ${was.key === cw.side ? 'you' : was.short}.`, `Coup in ${city.name}: ${f.short} takes over`); }
+      continue;
+    }
     if (!targets.length) continue;
     // factions tend to gang up on whoever is winning
     const top = cw.factions.filter(x => x.key !== f.key && cwWeight(x.key) > 0).sort((a, b) => cwWeight(b.key) - cwWeight(a.key))[0];
@@ -774,3 +810,34 @@ updateHUD = function () {
     .map(f => `<li><i style="background:${f.color}"></i>${esc(f.short)} <b>${Math.round(cwShare(f.key) * 100)}%</b></li>`).join('');
   $('#site-legend').innerHTML = `<h4>Civil war</h4><ul>${rows}</ul>` + $('#site-legend').innerHTML;
 };
+
+// ---------- When the CIA / MSS takes over, you pick the new leader ----------
+const LEADER_TYPES = [
+  { perk: 'spy', usa: 'Director', china: 'Minister', label: 'The Spymaster', fx: '+1 intelligence operation every week. Rarely caught.', bio: { usa: 'Thirty years at the CIA, most of them in places that officially do not exist.', china: 'Ran the MSS foreign bureau for a decade. Nobody knows what they really think.' } },
+  { perk: 'tech', usa: '', china: '', label: 'The Technocrat', fx: '+20% income.', bio: { usa: 'A former tech executive the agency trusts to keep the economy humming.', china: 'An economist who built three special economic zones.' } },
+  { perk: 'hawk', usa: 'General', china: 'General', label: 'The Hawk', fx: '+20% military strength, but tension rises every week.', bio: { usa: 'A hard-line general who has worked with the CIA on covert wars.', china: 'A PLA general close to State Security, famous for tough speeches.' } },
+  { perk: 'unifier', usa: 'Senator', china: 'Secretary', label: 'The Unifier', fx: 'Stability +12 now and +1 every week.', bio: { usa: 'A respected senator from the other party. The agency hopes this choice can calm the country.', china: 'A popular provincial Party secretary with a reputation for honesty.' } },
+];
+function leaderPickDecision() {
+  const N = pathNames(), title = G.leader.title;
+  const cands = LEADER_TYPES.map(t => {
+    const nm = fakeLeaderName();
+    return { ...t, name: (t[G.side] ? t[G.side] + ' ' : '') + nm, seed: nm + t.perk };
+  });
+  const cards = cands.map(c => `<div class="cand"><span class="portrait">${avatarSVG(c.seed, { noBeard: true, shirt: '#1f2937', bg: '#ddd6fe' })}</span>
+    <b>${esc(c.name)}</b><small>${esc(c.label)}</small><em>${esc(c.bio[G.side])}</em></div>`).join('');
+  return {
+    title: `Choose the new ${title}`, icon: '🕵️', where: `${N.intel} headquarters`, domestic: true,
+    text: `The ${N.intel} has quietly removed the ${title}. The director slides four files across the desk: "Pick one. We'll handle the rest."<div class="cands">${cards}</div>`,
+    options: cands.map(c => ({ label: `Install ${c.name}`, note: `${c.label}: ${c.fx}`, fn: () => installLeader(c) })),
+  };
+}
+function installLeader(c) {
+  const old = G.leader.name;
+  G.leader = { name: c.name, title: G.leader.title, path: 'intel', seed: c.seed, perk: c.perk };
+  if (c.perk === 'unifier') addStab(12, 'A unifying new leader');
+  worldRel(-5); addTension(5);
+  timeline(`${old} removed by the ${pathNames().intel}. ${c.name} becomes ${G.leader.title}.`);
+  G.events.push({ type: 'new_leader', path: 'intel', old, name: c.name });
+  syncDefcon();
+}

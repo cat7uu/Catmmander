@@ -345,6 +345,7 @@ function militaryStrength() {
   if (genOn('patton') || genOn('pengdehuai')) m *= 1.25;
   if (genOn('eisenhower') || genOn('yejianying')) m *= 1.1;
   if (leaderIs('military')) m *= 1.3;
+  if (G.leader.perk === 'hawk') m *= 1.2;
   return Math.round(m * (G.integrity / 100));
 }
 function buildCost(bd) {
@@ -371,10 +372,15 @@ function incomeBreakdown() {
   const allies = list.filter(c => c.ally);
   if (allies.length) rows.push([`Alliance contributions (${allies.length})`, allies.reduce((s, c) => s + c.wealth * 0.25, 0)]);
   const occ = list.filter(c => c.owner === 'player');
-  if (occ.length) rows.push([`Occupied territories (${occ.length})`, occ.reduce((s, c) => s + c.wealth * 1.5, 0)]);
+  if (occ.length) rows.push([`Occupied & annexed lands (${occ.length})`, occ.reduce((s, c) => s + c.wealth * 1.5, 0)]);
+  const puppets = list.filter(c => c.puppet);
+  if (puppets.length) rows.push([`Puppet state tribute (${puppets.length})`, puppets.reduce((s, c) => s + c.wealth * 0.8, 0)]);
+  const rep = list.filter(c => c.reparations && c.reparations.until >= G.turn);
+  if (rep.length) rows.push([`War reparations (${rep.length})`, rep.reduce((s, c) => s + c.reparations.amt, 0)]);
   let gross = rows.reduce((s, r) => s + r[1], 0);
   if (G.paths.industry >= 50) { rows.push([`${pathNames().industry} boom (+10%)`, gross * 0.1]); }
   if (leaderIs('industry')) rows.push(['Tycoon government (+25%)', gross * 0.25]);
+  if (G.leader.perk === 'tech') rows.push(['Technocrat leader (+20%)', gross * 0.2]);
   gross = rows.reduce((s, r) => s + r[1], 0);
   if (G.civilWar) { const f = civilWarIncomeFactor(); rows.push(['Civil war chaos', -gross * (1 - f)]); }
   const uk = UNITS.reduce((s, u) => s + G.units[u.key] * u.upkeep * (u.key === 'ships' && genOn('spruance') ? 0.5 : 1), 0);
@@ -408,7 +414,9 @@ function syncDefcon(report = true) {
 function statusOf(c) {
   if (c.id === G.side) return 'Your country';
   if (c.id === G.rivalId) return 'Rival superpower';
-  if (c.owner === 'player') return 'Occupied by you';
+  if (warWith(c.id)) return 'At war with you';
+  if (c.owner === 'player') return c.annexed ? `Annexed: part of ${P().short}` : 'Occupied by you';
+  if (c.puppet) return 'Your puppet state';
   if (c.owner === 'rival') return `Occupied by ${R().short}`;
   if (c.owner) return `Occupied by ${C(c.owner).name}`;
   if (c.ally) return 'Ally';
@@ -418,6 +426,9 @@ function statusOf(c) {
 }
 function classOf(c) {
   if (c.id === G.side) return G.civilWar ? 'you cw-home' : 'you';
+  if (warWith(c.id)) return 'atwar ' + (c.owner === 'rival' ? 'occ-r' : 'neutral');
+  if (c.owner === 'player' && c.annexed) return G.civilWar ? 'you cw-home' : 'you annexed';
+  if (c.puppet) return 'puppet';
   if (c.id === G.rivalId) return 'rival';
   if (c.owner === 'player') return 'occ-p';
   if (c.owner === 'rival') return 'occ-r';
@@ -506,7 +517,7 @@ function buildMap() {
   <circle class="atmo" fill="url(#atmo-grad)"/>
   <path class="sphere" fill="url(#ocean-grad)"/>
   <path class="graticule"/>
-  <g id="countries"></g><path class="grid-fine"/><g id="dots"></g><g id="cities"></g><g id="labels"></g><g id="sites"></g><g id="fx"></g>`;
+  <g id="countries"></g><path class="grid-fine"/><g id="dots"></g><g id="cities"></g><g id="labels"></g><g id="sites"></g><path class="realm"/><g id="war"></g><g id="fx"></g>`;
   const g = $('#countries'), dots = $('#dots');
   Globe.els = {};
   for (const d of COUNTRIES) {
@@ -741,6 +752,8 @@ function renderGlobe() {
     sites += `<circle class="site${fresh}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${sr}" fill="${bd.color}" stroke="${st.key === 'subbase' ? '#fff' : '#0b1210'}"><title>${esc(bd.name)}</title></circle>`;
   }
   $('#sites').innerHTML = sites;
+  $('.realm', svg).setAttribute('d', realmOutline(useHi, path));
+  $('#war').innerHTML = warLayer(now);
   // Missiles & blasts
   let fx = '';
   Globe.missiles = Globe.missiles.filter(m => {
@@ -893,7 +906,7 @@ function openCountry(id) {
   if (isOcc) {
     actions.push(`<button class="btn" data-action="release" data-id="${id}">Grant independence</button>`);
   } else if (rivalOcc) {
-    actions.push(`<button class="btn danger" data-action="invade" data-id="${id}" ${G.invadedThisTurn || G.money < 25 ? 'disabled' : ''}>Liberate by force ($25B, ${ch}% chance)</button>`);
+    if (!warWith(id)) actions.push(`<button class="btn danger" data-action="invade" data-id="${id}" ${G.invadedThisTurn || G.money < 25 ? 'disabled' : ''}>Liberate by force ($25B) · ${warOutlook(c)[0]}</button>`);
   } else {
     actions.push(c.trade
       ? `<button class="btn" data-action="trade" data-id="${id}">Cancel trade deal</button>`
@@ -902,7 +915,7 @@ function openCountry(id) {
     actions.push(c.ally
       ? `<button class="btn" data-action="alliance" data-id="${id}">Break alliance</button>`
       : `<button class="btn primary" data-action="alliance" data-id="${id}" ${c.relation >= 60 ? '' : 'disabled'}>Propose alliance</button>`);
-    if (!c.ally) actions.push(`<button class="btn danger" data-action="invade" data-id="${id}" ${G.invadedThisTurn || G.money < 25 ? 'disabled' : ''}>Invade ($25B, ${ch}% chance)</button>`);
+    if (!c.ally && !warWith(id)) actions.push(`<button class="btn danger" data-action="invade" data-id="${id}" ${G.invadedThisTurn || G.money < 25 ? 'disabled' : ''}>⚔️ Invade ($25B) · ${warOutlook(c)[0]}</button>`);
   }
   const hints = [];
   if (!c.owner && !c.trade && c.relation < 0) hints.push('Relations must be 0 or higher to trade. Try sending aid.');
@@ -910,12 +923,14 @@ function openCountry(id) {
   if (c.ally) hints.push('You cannot invade an ally.');
   if (G.invadedThisTurn) hints.push('You can only launch one invasion per turn.');
   openModal(c.name, `
+    <div class="panel-flag">${flagImg(id, 'flag-big')}</div>
     <div class="stat-grid">
       <div class="stat"><small>Status</small><b>${esc(statusOf(c))}</b></div>
       <div class="stat"><small>Trade value</small><b>${money(c.wealth * 0.35 * (has('diplomacy') ? 1.5 : 1))}/wk</b></div>
       <div class="stat"><small>Defense</small><b>${c.def}</b></div>
       <div class="stat"><small>Your military</small><b>${militaryStrength()}</b></div>
     </div>
+    ${warPanelHTML(id)}
     ${c.lastAction ? `<p class="last-act">📰 <b>This week:</b> ${esc(c.lastAction)}</p>` : ''}
     <p class="note">Stability ${Math.round(c.stability)}/100${c.war ? ` · <b class="neg">At war with ${esc(C(c.war).name)}</b>` : ''}${c.nukeProgram ? ' · ☢️ Nuclear program' : ''} · ${isNeighborOfMe(c) ? 'Borders your territory' : 'Overseas (invasion needs warships)'}</p>
     <p>Relations with you: <b class="${c.relation >= 0 ? 'pos' : 'neg'}">${Math.round(c.relation)}</b></p>
@@ -1054,7 +1069,7 @@ function openCabinet() {
 //  INTELLIGENCE OPERATIONS
 // =====================================================================
 let intelTarget = null;
-function opsPerTurn() { return 1 + G.b.agency + (G.paths.intel >= 50 ? 1 : 0) + (leaderIs('intel') ? 2 : 0) + (G.opsBonus || 0); }
+function opsPerTurn() { return 1 + (G.leader.perk === 'spy' ? 1 : 0) + G.b.agency + (G.paths.intel >= 50 ? 1 : 0) + (leaderIs('intel') ? 2 : 0) + (G.opsBonus || 0); }
 function exposeMod() { return (has('cyber') ? -0.05 : 0) + (leaderIs('intel') ? -0.15 : 0); }
 function intelOps(c) {
   const ops = [];
@@ -1416,7 +1431,7 @@ function rivalStrike(retaliation) {
 }
 
 function endTurn() {
-  if (G.over) return;
+  if (G.over || G.busy) return;
   closeModal();
   if (G.call) answerCall(false, true);
 
@@ -1440,8 +1455,9 @@ function endTurn() {
   // Occupations & relations drift
   for (const c of Object.values(G.countries)) {
     c.aidThisTurn = false;
-    if (c.owner === 'player' && chance((0.05 + (c.relation < -30 ? 0.04 : 0)) * (genOn('helong') ? 0.5 : 1) * (G.units.soldiers >= 15 ? 0.7 : 1))) {
-      c.owner = null; c.relation = -40;
+    if (c.puppet && c.relation < 50 && chance(0.04)) { c.puppet = false; c.ally = false; c.relation = -20; G.events.push({ type: 'rebellion', c: c.id }); log(`${c.name} broke free of your control!`); }
+    if (c.owner === 'player' && chance((c.annexed ? 0.35 : 1) * (0.05 + (c.relation < -30 ? 0.04 : 0)) * (genOn('helong') ? 0.5 : 1) * (G.units.soldiers >= 15 ? 0.7 : 1))) {
+      c.owner = null; c.relation = -40; c.annexed = false;
       G.events.push({ type: 'rebellion', c: c.id });
       timeline(`${c.name} rebelled and threw out your forces.`);
       log(`${c.name} rebelled!`);
@@ -1485,7 +1501,7 @@ function endTurn() {
   if (chance(0.55)) randomEvent();
 
   if (genOn('lemay') && G.defcon <= 3) addTension(1);
-  if (leaderIs('military')) addTension(1);
+  if (leaderIs('military') || G.leader.perk === 'hawk') addTension(1);
   // Tension drift
   addTension(hard ? randi(-1, 5) : randi(-2, 3));
   syncDefcon();
@@ -1508,6 +1524,7 @@ function endTurn() {
     }
   } else G.rival.preparing = false;
 
+  warsTurn();
   politicsTurn(net);
   rollDecision();
   const markets = updateMarkets();
@@ -1539,7 +1556,8 @@ function endTurn() {
   if (strike) {
     animateStrike(G.rivalId, G.side, strike.n, R().color);
     setTimeout(() => { flashScreen(); }, 1500);
-    setTimeout(finish, 2800);
+    G.busy = true; $('#btn-next').disabled = true;
+    setTimeout(() => { G.busy = false; $('#btn-next').disabled = false; finish(); }, 2800);
   } else finish();
   G.lastReport = report;
   refresh();
@@ -1741,7 +1759,7 @@ function buildReport(events, income) {
       case 'new_leader':
         news.push(`${p.adj.toUpperCase()} ${G.leader.title.toUpperCase()} ${e.old.toUpperCase()} OUT; ${e.name.toUpperCase()} TAKES POWER`);
         post(`wait... we have a new ${G.leader.title.toLowerCase()}?? since when?? #${tag(e.name).slice(1)}`, null, true);
-        post(`Everyone acting like this is normal. It is not normal. #${pathNames()[e.path].replace(/[^A-Za-z]/g, '')}`);
+        if (e.path) post(`Everyone acting like this is normal. It is not normal. #${pathNames()[e.path].replace(/[^A-Za-z]/g, '')}`);
         others.slice(0, 2).forEach(c => react(c.id, `"We are following the sudden change of government in ${p.name} with concern."`));
         break;
       case 'defended':
@@ -1763,6 +1781,7 @@ function buildReport(events, income) {
         break;
       default:
         politicsReport(e, news, post);
+        warReport(e, news, post, react);
     }
   }
   // Background chatter so every week has something
@@ -2037,7 +2056,7 @@ const actions = {
   trade: b => { countryActions.trade(b.dataset.id); refresh(); openCountry(b.dataset.id); },
   aid: b => { countryActions.aid(b.dataset.id); refresh(); openCountry(b.dataset.id); },
   alliance: b => { countryActions.alliance(b.dataset.id); refresh(); openCountry(b.dataset.id); },
-  invade: b => { countryActions.invade(b.dataset.id); refresh(); openCountry(b.dataset.id); },
+  invade: b => startWar(b.dataset.id),
   release: b => { countryActions.release(b.dataset.id); refresh(); openCountry(b.dataset.id); },
   launch: () => {
     if (confirm('Are you absolutely sure? This will start a nuclear war.')) launchStrike();
