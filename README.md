@@ -9,5 +9,7 @@ Open `index.html` in any web browser. No install or build step is needed.
 
 - `index.html` – the screens (menu, settings, game)
 - `style.css` – the look
-- `game.js` – all the game logic
-- `lib/` – the globe libraries (D3, TopoJSON) and the world map data, with every nation
+- `game.js` – the core game: globe, turns, economy, diplomacy, reports
+- `systems.js` – nations acting on their own, decisions and power paths, generals, armed forces, the newspaper and social feed
+- `img/generals/` – portraits of historical commanders (public domain, see `img/generals/CREDITS.md`)
+- `lib/` – the globe libraries (D3, TopoJSON) and the world map data, with every nation (`world50.js` is the detailed map loaded when you zoom in; `cities.js` lists major cities)

@@ -283,10 +283,17 @@ function newGame(mode, side) {
     cool: { deesc: 0, warn: 0, treaty: 0, cyber: 0 },
     launchedThisTurn: 0, invadedThisTurn: false, pendingRetaliation: false,
     lastIncome: 0, over: false,
-    sites: [], opsUsed: 0,
+    sites: [], opsUsed: 0, opsBonus: 0,
+    units: { soldiers: 10, tanks: 4, ships: 4, planes: 4 },
+    generals: { army: null, navy: null, air: null },
+    paths: { intel: 10, military: 20, diplo: 15, industry: 15 },
+    perkSeen: {}, takeoverAsked: {}, queue: [], recentDecisions: [],
+    worldNotes: [],
   };
+  const leaderName = (side === 'usa' ? pick(US_FIRST) + ' ' + pick(US_LAST) : pick(CN_SURN) + ' ' + pick(CN_GIVEN));
+  G.leader = { name: leaderName, title: side === 'usa' ? 'President' : 'Premier', path: null, seed: leaderName };
   for (const d of COUNTRIES) {
-    const c = { ...d, owner: null, ally: false, trade: false, relation: 0, aidThisTurn: false };
+    const c = { ...d, owner: null, ally: false, trade: false, relation: 0, aidThisTurn: false, stability: randi(40, 85), war: null, lastAction: '' };
     if (d.lean !== undefined) {
       const lean = side === 'usa' ? d.lean : -d.lean;
       c.relation = clamp(Math.round(lean * 70 + (side === 'china' ? 10 : 0) + randi(-8, 8)), -90, 90);
@@ -333,13 +340,21 @@ function removeSite(key) {
 //  ECONOMY & STATS
 // =====================================================================
 function militaryStrength() {
-  let m = 30 + G.b.factory * 3 + G.b.airbase * 8;
+  let m = 30 + G.b.factory * 3 + G.b.airbase * 8 + landPower() + airPower();
   if (has('logistics')) m *= 1.25;
+  if (genOn('patton') || genOn('pengdehuai')) m *= 1.25;
+  if (genOn('eisenhower') || genOn('yejianying')) m *= 1.1;
+  if (leaderIs('military')) m *= 1.3;
   return Math.round(m * (G.integrity / 100));
+}
+function buildCost(bd) {
+  let c = bd.cost;
+  if (bd.key === 'subbase' && (genOn('rickover') || genOn('zhangaiping'))) c *= 0.6;
+  return Math.round(c);
 }
 function researchPerTurn() { return 4 + G.b.lab * 5 + G.b.plant * 2; }
 function launchCapacity() { return 5 + G.b.silo * 5 + G.b.subbase * 5; }
-function strikeMultiplier() { return (has('mirv') ? 1.6 : 1) * (1 + 0.05 * G.b.silo + 0.1 * G.b.subbase); }
+function strikeMultiplier() { return (has('mirv') ? 1.6 : 1) * (1 + 0.05 * G.b.silo + 0.1 * G.b.subbase) * (genOn('lemay') ? 1.15 : 1); }
 function interceptRate() { return Math.min(0.6, G.b.defense * 0.08); }
 function damageReduction() { return Math.min(0.2, G.b.radar * 0.05) + Math.min(0.3, G.b.shelter * 0.06); }
 function aidCost() { return has('diplomacy') ? 7 : 10; }
@@ -357,7 +372,12 @@ function incomeBreakdown() {
   if (allies.length) rows.push([`Alliance contributions (${allies.length})`, allies.reduce((s, c) => s + c.wealth * 0.25, 0)]);
   const occ = list.filter(c => c.owner === 'player');
   if (occ.length) rows.push([`Occupied territories (${occ.length})`, occ.reduce((s, c) => s + c.wealth * 1.5, 0)]);
-  const gross = rows.reduce((s, r) => s + r[1], 0);
+  let gross = rows.reduce((s, r) => s + r[1], 0);
+  if (G.paths.industry >= 50) { rows.push([`${pathNames().industry} boom (+10%)`, gross * 0.1]); }
+  if (leaderIs('industry')) rows.push(['Tycoon government (+25%)', gross * 0.25]);
+  gross = rows.reduce((s, r) => s + r[1], 0);
+  const uk = UNITS.reduce((s, u) => s + G.units[u.key] * u.upkeep * (u.key === 'ships' && genOn('spruance') ? 0.5 : 1), 0);
+  if (uk) rows.push([`Armed forces upkeep`, -uk]);
   const upkeep = b.silo * 3 + b.airbase * 3 + b.radar * 1 + b.defense * 2 + b.subbase * 4;
   if (upkeep) rows.push(['Base upkeep', -upkeep]);
   if (G.nukes) rows.push([`Warhead maintenance (${G.nukes})`, -G.nukes * 0.3]);
@@ -389,6 +409,7 @@ function statusOf(c) {
   if (c.id === G.rivalId) return 'Rival superpower';
   if (c.owner === 'player') return 'Occupied by you';
   if (c.owner === 'rival') return `Occupied by ${R().short}`;
+  if (c.owner) return `Occupied by ${C(c.owner).name}`;
   if (c.ally) return 'Ally';
   if (c.trade) return 'Trade partner';
   if (c.relation <= -40) return `${R().short} bloc`;
@@ -399,6 +420,7 @@ function classOf(c) {
   if (c.id === G.rivalId) return 'rival';
   if (c.owner === 'player') return 'occ-p';
   if (c.owner === 'rival') return 'occ-r';
+  if (c.owner) return 'occ-o';
   if (c.ally) return 'ally';
   if (c.trade) return 'trade';
   if (c.relation <= -40) return 'bloc';
@@ -473,13 +495,15 @@ function buildMap() {
       <rect width="6" height="6" style="fill:var(--p)" fill-opacity=".35"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--p)" stroke-width="3"/></pattern>
     <pattern id="hatch-r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
       <rect width="6" height="6" style="fill:var(--r)" fill-opacity=".25"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--r)" stroke-width="3"/></pattern>
+    <pattern id="hatch-o" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="#6b7280" fill-opacity=".45"/><line x1="0" y1="0" x2="0" y2="6" stroke="#1f2937" stroke-width="2.5"/></pattern>
     <radialGradient id="ocean-grad" cx="40%" cy="35%" r="70%"><stop offset="0%" stop-color="#11405a"/><stop offset="100%" stop-color="#04121b"/></radialGradient>
     <radialGradient id="atmo-grad" r="50%"><stop offset="86%" stop-color="#4ade80" stop-opacity=".22"/><stop offset="100%" stop-color="#4ade80" stop-opacity="0"/></radialGradient>
   </defs>
   <circle class="atmo" fill="url(#atmo-grad)"/>
   <path class="sphere" fill="url(#ocean-grad)"/>
   <path class="graticule"/>
-  <g id="countries"></g><g id="dots"></g><g id="labels"></g><g id="sites"></g><g id="fx"></g>`;
+  <g id="countries"></g><path class="grid-fine"/><g id="dots"></g><g id="cities"></g><g id="labels"></g><g id="sites"></g><g id="fx"></g>`;
   const g = $('#countries'), dots = $('#dots');
   Globe.els = {};
   for (const d of COUNTRIES) {
@@ -500,14 +524,18 @@ function buildMap() {
   const onClick = e => {
     const el = e.target.closest('.country');
     if (!el || Globe.dragged) return;
-    Sound.click(); openCountry(el.dataset.id);
+    // wait a moment so a double-click can zoom instead of opening the panel
+    clearTimeout(Globe.clickT);
+    if (e.detail > 1) return;
+    const id = el.dataset.id;
+    Globe.clickT = setTimeout(() => { Sound.click(); openCountry(id); }, 260);
   };
   g.onclick = onClick; dots.onclick = onClick;
   $('#sites').onclick = () => { if (!Globe.dragged) { Sound.click(); openCountry(G.side); } };
   if (!Globe.built) setupGlobeInput();
   Globe.built = true;
   const c = geoCenter(G.side);
-  Globe.rotate = [-c[0], -c[1] * 0.7]; Globe.zoom = 1;
+  Globe.rotate = [-c[0], -c[1] * 0.7]; Globe.zoom = 1; Globe.zoomTarget = 1;
   $('#country-list').innerHTML = COUNTRIES.map(d => `<option value="${esc(d.name)}">`).join('');
   $('#legend').innerHTML = [
     ['You', P().color], ['Ally', P().color + '99'], ['Trade partner', '#14b8a699'],
@@ -527,12 +555,31 @@ function resizeGlobe() {
 function setupGlobeInput() {
   const svg = $('#map');
   let start = null;
+  const pts = new Map();
+  let pinch = null;
+  const local = (x, y) => { const r = svg.getBoundingClientRect(); return [x - r.left, y - r.top]; };
   svg.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: Globe.zoomTarget || Globe.zoom };
+      start = null; Globe.dragged = true;
+      return;
+    }
     start = { x: e.clientX, y: e.clientY, r: [...Globe.rotate] };
     Globe.dragged = false; Globe.flying = null;
   });
+  svg.addEventListener('dblclick', e => { e.preventDefault(); clearTimeout(Globe.clickT); zoomGlobe(2.2, local(e.clientX, e.clientY)); });
   window.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      Globe.zoomTarget = Globe.zoom = clamp(pinch.z * d / pinch.d, 0.8, 40);
+      requestGlobe();
+      return;
+    }
     if (!start) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) Globe.dragged = true;
@@ -541,10 +588,12 @@ function setupGlobeInput() {
     Globe.rotate = [start.r[0] + dx * k, clamp(start.r[1] - dy * k, -85, 85)];
     requestGlobe();
   });
-  window.addEventListener('pointerup', () => { start = null; setTimeout(() => (Globe.dragged = false), 0); });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; start = null; setTimeout(() => (Globe.dragged = false), 0); };
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
   svg.addEventListener('wheel', e => {
     e.preventDefault();
-    zoomGlobe(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    zoomGlobe(e.deltaY < 0 ? 1.3 : 1 / 1.3, local(e.clientX, e.clientY));
   }, { passive: false });
   window.addEventListener('resize', () => { if (G && Globe.built) resizeGlobe(); });
   $('#country-search').addEventListener('change', e => {
@@ -553,7 +602,37 @@ function setupGlobeInput() {
     else toast('No country by that name.');
   });
 }
-function zoomGlobe(f) { Globe.zoom = clamp(Globe.zoom * f, 0.8, 8); requestGlobe(); }
+function zoomGlobe(f, at) {
+  const cur = Globe.zoomTarget || Globe.zoom;
+  const next = clamp(cur * f, 0.8, 40);
+  if (at && f > 1 && Globe.proj) {
+    // keep the point under the cursor moving toward the center
+    const ll = Globe.proj.invert(at);
+    if (ll && visible(ll)) {
+      const c = d3.geoInterpolate([-Globe.rotate[0], -Globe.rotate[1]], ll)(1 - cur / next);
+      Globe.rotate = [-c[0], clamp(-c[1], -85, 85)];
+    }
+  }
+  Globe.zoomTarget = next;
+  if (next >= 2 && !window.WORLD50 && !Globe.loadingHi) loadHiRes();
+  requestGlobe();
+}
+function loadHiRes() {
+  Globe.loadingHi = true;
+  const sc = document.createElement('script');
+  sc.src = 'lib/world50.js';
+  sc.onload = () => {
+    const feats = topojson.feature(WORLD50, WORLD50.objects.countries).features;
+    Globe.hi = {};
+    for (const f of feats) {
+      const iso = f.id || '';
+      const id = iso === SIDE_ISO.usa ? 'usa' : iso === SIDE_ISO.china ? 'china' : iso ? 'c' + iso : 'n-' + f.properties.name.toLowerCase().replace(/[^a-z]+/g, '-');
+      Globe.hi[id] = f;
+    }
+    requestGlobe();
+  };
+  document.head.appendChild(sc);
+}
 function flyTo(lonlat, dur = 900) {
   const from = [...Globe.rotate];
   const to = [-lonlat[0], clamp(-lonlat[1], -85, 85)];
@@ -567,7 +646,7 @@ function requestGlobe() {
   Globe.raf = requestAnimationFrame(() => {
     Globe.raf = 0;
     renderGlobe();
-    if (Globe.flying || Globe.missiles.length || Globe.blasts.length) requestGlobe();
+    if (Globe.flying || Globe.missiles.length || Globe.blasts.length || (Globe.zoomTarget && Math.abs(Globe.zoomTarget - Globe.zoom) > 0.001)) requestGlobe();
   });
 }
 function visible(lonlat) {
@@ -583,6 +662,10 @@ function renderGlobe() {
     Globe.rotate = [f.from[0] + f.dLon * e, f.from[1] + f.dLat * e];
     if (t >= 1) Globe.flying = null;
   }
+  if (Globe.zoomTarget && Globe.zoomTarget !== Globe.zoom) {
+    const z = Globe.zoom + (Globe.zoomTarget - Globe.zoom) * 0.28;
+    Globe.zoom = Math.abs(Globe.zoomTarget - z) < 0.002 ? Globe.zoomTarget : z;
+  }
   const R0 = Math.min(Globe.w, Globe.h) / 2 * 0.92;
   const scale = R0 * Globe.zoom;
   Globe.proj = d3.geoOrthographic().translate([Globe.w / 2, Globe.h / 2]).scale(scale).rotate(Globe.rotate).clipAngle(90).precision(0.6);
@@ -594,9 +677,18 @@ function renderGlobe() {
   $('.graticule', svg).setAttribute('d', path(graticule) || '');
   const labels = [];
   const showAll = settings.labels;
+  const viewC = [-Globe.rotate[0], -Globe.rotate[1]];
+  const viewR = Math.asin(Math.min(1, Math.hypot(Globe.w, Globe.h) / 2 / scale)) + 0.05;
+  const useHi = Globe.hi && Globe.zoom >= 2;
   for (const d of COUNTRIES) {
     const el = Globe.els[d.id];
-    const dstr = path(d.feature) || '';
+    if (el.radius === undefined) {
+      const b = d3.geoBounds(d.feature);
+      el.radius = (b[1][0] < b[0][0] || b[1][0] - b[0][0] > 180) ? Math.PI : d3.geoDistance(b[0], b[1]) / 2 + 0.02;
+      el.bc = el.radius >= Math.PI ? el.center : d3.geoInterpolate(b[0], b[1])(0.5);
+    }
+    const offscreen = d3.geoDistance(el.bc, viewC) - el.radius > viewR;
+    const dstr = offscreen ? '' : (path(useHi && Globe.hi[d.id] ? Globe.hi[d.id] : d.feature) || '');
     el.path.setAttribute('d', dstr);
     if (el.dot) {
       const on = visible(el.center);
@@ -605,8 +697,8 @@ function renderGlobe() {
     }
     if (!showAll || !dstr) continue;
     const big = d.id === G.side || d.id === G.rivalId;
-    const a = path.area(d.feature);
-    if (big || a > 900 / Math.max(1, Globe.zoom * 0.5)) {
+    const a = offscreen ? 0 : path.area(d.feature);
+    if (big || a > 1400) {
       const ll = big ? geoCenter(d.id) : el.center;
       if (!visible(ll)) continue;
       const p = Globe.proj(ll);
@@ -614,6 +706,25 @@ function renderGlobe() {
     }
   }
   $('#labels').innerHTML = labels.join('');
+  // Zoomed-in detail: a finer lat/long grid over land, and cities
+  const z = Globe.zoom;
+  const fine = z >= 3 ? (z >= 8 ? Globe.grid1 || (Globe.grid1 = d3.geoGraticule().step([1, 1])()) : Globe.grid5 || (Globe.grid5 = d3.geoGraticule().step([5, 5])())) : null;
+  $('.grid-fine', svg).setAttribute('d', fine ? path(fine) || '' : '');
+  let cities = '';
+  if (z >= 2.2 && window.CITIES) {
+    const taken = [];
+    for (const [name, lon, lat, rank] of CITIES) {
+      if (rank > 1 && z < 4) continue;
+      const ll = [lon, lat];
+      if (!visible(ll)) continue;
+      const q = Globe.proj(ll);
+      if (q[0] < -20 || q[1] < -20 || q[0] > Globe.w + 20 || q[1] > Globe.h + 20) continue;
+      if (taken.some(t => Math.abs(t[0] - q[0]) < 70 && Math.abs(t[1] - q[1]) < 14)) continue;
+      taken.push(q);
+      cities += `<g class="city r${rank}" transform="translate(${q[0].toFixed(1)},${q[1].toFixed(1)})">${rank === 1 ? '<rect x="-3" y="-3" width="6" height="6"/>' : '<circle r="2.6"/>'}<text x="6" y="4">${esc(name)}</text></g>`;
+    }
+  }
+  $('#cities').innerHTML = cities;
   // Building sites
   const sr = clamp(3 + Globe.zoom * 0.9, 3.5, 8);
   let sites = '';
@@ -704,7 +815,7 @@ function updateHUD() {
   updateMap();
 }
 function renderLog() { $('#log').innerHTML = G.log.slice(0, 12).map(t => `<li>${esc(t)}</li>`).join(''); }
-function refresh() { updateHUD(); renderLog(); }
+function refresh() { updateHUD(); renderLog(); renderBottomBar(); }
 
 // =====================================================================
 //  COUNTRY PANEL
@@ -715,7 +826,7 @@ function invadeChance(c) {
   if (c.intelUntil >= G.turn) def *= 0.7;
   if (c.relation <= -40 && !c.owner) def *= 1.5;
   if (c.owner === 'rival') def *= 1.6;
-  const m = militaryStrength();
+  const m = invasionStrength(c);
   return clamp(m / (m + def), 0.08, 0.9);
 }
 function relBar(rel) { return `<div class="rel-bar"><i style="left:calc(${(rel + 100) / 2}% - 2px)"></i></div>`; }
@@ -800,6 +911,8 @@ function openCountry(id) {
       <div class="stat"><small>Defense</small><b>${c.def}</b></div>
       <div class="stat"><small>Your military</small><b>${militaryStrength()}</b></div>
     </div>
+    ${c.lastAction ? `<p class="last-act">📰 <b>This week:</b> ${esc(c.lastAction)}</p>` : ''}
+    <p class="note">Stability ${Math.round(c.stability)}/100${c.war ? ` · <b class="neg">At war with ${esc(C(c.war).name)}</b>` : ''}${c.nukeProgram ? ' · ☢️ Nuclear program' : ''} · ${isNeighborOfMe(c) ? 'Borders your territory' : 'Overseas (invasion needs warships)'}</p>
     <p>Relations with you: <b class="${c.relation >= 0 ? 'pos' : 'neg'}">${Math.round(c.relation)}</b></p>
     ${relBar(c.relation)}
     <div class="actions">${actions.join('')}${isOcc ? '' : `<button class="btn" data-action="intel" data-id="${id}">🕵️ Intelligence ops</button>`}</div>
@@ -833,7 +946,7 @@ const countryActions = {
   },
   aid(id) {
     const c = C(id);
-    G.money -= aidCost(); c.aidThisTurn = true; changeRel(c, 12);
+    G.money -= aidCost(); c.aidThisTurn = true; changeRel(c, Math.round(12 * (G.paths.diplo >= 50 ? 1.5 : 1) * (leaderIs('diplo') ? 1.3 : 1)));
     G.events.push({ type: 'aid', c: id });
     log(`Sent aid to ${c.name}.`);
     Sound.good();
@@ -857,25 +970,30 @@ const countryActions = {
     const wasRival = c.owner === 'rival';
     const wasBloc = c.relation <= -40;
     const p = invadeChance(c);
+    const overseas = !isNeighborOfMe(c);
     G.money -= 25; G.invadedThisTurn = true;
-    if (chance(p)) {
+    const won = chance(p);
+    const losses = invasionLosses(won, overseas);
+    log(losses);
+    if (won) {
+      c.war = null;
       const loot = c.wealth * 4;
       G.money += loot;
       c.owner = 'player'; c.ally = false; c.trade = false;
       c.relation = wasRival ? 20 : -60;
-      addTension(wasRival ? 18 : wasBloc ? 25 : 12);
+      addTension((wasRival ? 18 : wasBloc ? 25 : 12) + (genOn('patton') ? 2 : 0));
       worldRel(wasRival ? -2 : -8, id);
       G.events.push({ type: wasRival ? 'liberate' : 'invade_ok', c: id, loot });
       timeline(`${wasRival ? 'Liberated' : 'Invaded'} ${c.name}.`);
       log(`${wasRival ? 'Liberated' : 'Conquered'} ${c.name}! Gained ${money(loot)}.`);
-      toast(`Invasion of ${c.name} succeeded! +${money(loot)}`);
+      toast(`Invasion of ${c.name} succeeded! +${money(loot)}. ${losses}`);
       Sound.good();
     } else {
       changeRel(c, -30); addTension(6); worldRel(-3, id);
       G.events.push({ type: 'invade_fail', c: id });
       timeline(`Failed invasion of ${c.name}.`);
       log(`The invasion of ${c.name} failed.`);
-      toast(`The invasion of ${c.name} failed.`);
+      toast(`The invasion of ${c.name} failed. ${losses}`);
       Sound.bad();
     }
     syncDefcon();
@@ -930,8 +1048,8 @@ function openCabinet() {
 //  INTELLIGENCE OPERATIONS
 // =====================================================================
 let intelTarget = null;
-function opsPerTurn() { return 1 + G.b.agency; }
-function exposeMod() { return has('cyber') ? -0.05 : 0; }
+function opsPerTurn() { return 1 + G.b.agency + (G.paths.intel >= 50 ? 1 : 0) + (leaderIs('intel') ? 2 : 0) + (G.opsBonus || 0); }
+function exposeMod() { return (has('cyber') ? -0.05 : 0) + (leaderIs('intel') ? -0.15 : 0); }
 function intelOps(c) {
   const ops = [];
   if (c.id === G.rivalId) {
@@ -956,7 +1074,7 @@ function intelOps(c) {
   ops.push({ key: 'spies', name: 'Plant spies in the military', icon: '🕵️', cost: 12, chance: 1, expose: 0.15,
     desc: `Your invasions of this country are 30% easier for 5 weeks.${c.intelUntil >= G.turn ? ` (Active until week ${c.intelUntil}.)` : ''} If exposed, relations -10.` });
   if (!c.ally) {
-    const ch = clamp(0.25 + (c.relation + 100) / 400 - c.def / 300, 0.1, 0.6);
+    const ch = clamp(0.25 + (c.relation + 100) / 400 - c.def / 300 + (leaderIs('intel') ? 0.2 : 0), 0.1, 0.8);
     ops.push({ key: 'coup', name: 'Stage a coup', icon: '🎖️', cost: 40, chance: ch, expose: 1,
       desc: 'Replace the government with one that becomes your ally. Everyone will know. Failure: relations -40, tension +8.' });
   }
@@ -1106,7 +1224,8 @@ function openDiplomacy() {
 }
 
 function openEconomy(tab = 'income') {
-  const tabs = `<div class="tabs"><button class="${tab === 'income' ? 'on' : ''}" data-action="open-economy" data-tab="income">💰 Income</button><button class="${tab === 'build' ? 'on' : ''}" data-action="open-economy" data-tab="build">🏗️ Build</button></div>`;
+  const tabs = `<div class="tabs"><button class="${tab === 'income' ? 'on' : ''}" data-action="open-economy" data-tab="income">💰 Income</button><button class="${tab === 'build' ? 'on' : ''}" data-action="open-economy" data-tab="build">🏗️ Build</button><button class="${tab === 'military' ? 'on' : ''}" data-action="open-economy" data-tab="military">🪖 Military</button></div>`;
+  if (tab === 'military') { openModal('Economy', tabs + `<p>Treasury: <b>${money(G.money)}</b>. Recruit soldiers and build tanks, warships and planes.</p>` + militaryTabHTML()); return; }
   if (tab === 'income') {
     const { rows, net } = incomeBreakdown();
     openModal('Economy', tabs + `
@@ -1124,15 +1243,15 @@ function openEconomy(tab = 'income') {
     const atMax = bd.max && owned >= bd.max;
     const needFactory = bd.key === 'missile' && G.b.factory < 1;
     const reqName = bd.req ? TECHS.find(t => t.key === bd.req).name : '';
-    const dis = n => (G.money < bd.cost * n || atMax || needFactory) ? 'disabled' : '';
+    const dis = n => (G.money < buildCost(bd) * n || atMax || needFactory) ? 'disabled' : '';
     return `<div class="card ${locked ? 'locked' : ''}">
       <div class="icon">${bd.icon}</div>
       <h4>${esc(bd.name)}</h4>
-      <div class="meta">${money(bd.cost)}${bd.upkeep ? ` · upkeep ${money(bd.upkeep)}/wk` : ''} · ${bd.key === 'missile' ? 'have' : 'built'}: ${owned}${bd.max ? '/' + bd.max : ''}</div>
+      <div class="meta">${money(buildCost(bd))}${bd.upkeep ? ` · upkeep ${money(bd.upkeep)}/wk` : ''} · ${bd.key === 'missile' ? 'have' : 'built'}: ${owned}${bd.max ? '/' + bd.max : ''}</div>
       <div class="desc">${esc(bd.desc)}</div>
       <div class="btns">${locked ? `<span class="note">🔒 Research ${esc(reqName)} first</span>` :
         `<button class="btn primary" data-action="build" data-key="${bd.key}" data-n="1" ${dis(1)}>Build</button>` +
-        (bd.multi ? `<button class="btn" data-action="build" data-key="${bd.key}" data-n="5" ${dis(5)}>×5 (${money(bd.cost * 5)})</button>` : '')}</div>
+        (bd.multi ? `<button class="btn" data-action="build" data-key="${bd.key}" data-n="5" ${dis(5)}>×5 (${money(buildCost(bd) * 5)})</button>` : '')}</div>
     </div>`;
   }).join('');
   openModal('Economy', tabs + `<p>Treasury: <b>${money(G.money)}</b>. Silos and submarine bases are your strategic sites: more of them means a bigger strike.</p><div class="cards">${cards}</div>`);
@@ -1140,9 +1259,9 @@ function openEconomy(tab = 'income') {
 
 function build(key, n) {
   const bd = BUILDS.find(b => b.key === key);
-  if (!bd || G.money < bd.cost * n) return;
+  if (!bd || G.money < buildCost(bd) * n) return;
   if (bd.req && !has(bd.req)) return;
-  G.money -= bd.cost * n;
+  G.money -= buildCost(bd) * n;
   if (key === 'missile') { G.nukes += n; if (n >= 5) addTension(1); }
   else {
     G.b[key] += n;
@@ -1198,7 +1317,7 @@ function hotline(key) {
     G.events.push({ type: 'warn', ok });
   } else if (key === 'treaty') {
     G.cool.treaty = t + 4;
-    const ok = chance(G.mode === 'hard' ? 0.35 : 0.5);
+    const ok = chance((G.mode === 'hard' ? 0.35 : 0.5) + (leaderIs('diplo') ? 0.25 : 0));
     if (ok) {
       G.nukes = Math.max(0, G.nukes - 5); G.rival.nukes = Math.max(0, G.rival.nukes - 8); addTension(-20);
       msg = 'Treaty signed! Both sides dismantle warheads.'; timeline(`Arms reduction treaty signed with ${R().short}.`); Sound.good();
@@ -1315,7 +1434,7 @@ function endTurn() {
   // Occupations & relations drift
   for (const c of Object.values(G.countries)) {
     c.aidThisTurn = false;
-    if (c.owner === 'player' && chance(0.05 + (c.relation < -30 ? 0.04 : 0))) {
+    if (c.owner === 'player' && chance((0.05 + (c.relation < -30 ? 0.04 : 0)) * (genOn('helong') ? 0.5 : 1) * (G.units.soldiers >= 15 ? 0.7 : 1))) {
       c.owner = null; c.relation = -40;
       G.events.push({ type: 'rebellion', c: c.id });
       timeline(`${c.name} rebelled and threw out your forces.`);
@@ -1353,9 +1472,14 @@ function endTurn() {
   if (G.turn % 6 === 0) G.rival.shelter = Math.min(0.25, G.rival.shelter + 0.03);
   G.rival.integrity = Math.min(100, G.rival.integrity + (G.rival.integrity < 100 ? 0.5 : 0));
 
+  // Every nation takes its own action
+  nationsAct();
+
   // Random world event
   if (chance(0.55)) randomEvent();
 
+  if (genOn('lemay') && G.defcon <= 3) addTension(1);
+  if (leaderIs('military')) addTension(1);
   // Tension drift
   addTension(hard ? randi(-1, 5) : randi(-2, 3));
   syncDefcon();
@@ -1378,6 +1502,8 @@ function endTurn() {
     }
   } else G.rival.preparing = false;
 
+  rollDecision();
+  const markets = updateMarkets();
   // Phone calls
   if (!strike && chance(G.defcon <= 3 ? 0.35 : 0.2)) makeCall();
   if (strike && G.rival.nukes >= 0 && G.integrity > 0) {
@@ -1385,21 +1511,22 @@ function endTurn() {
   }
 
   // Advance time
-  G.launchedThisTurn = 0; G.invadedThisTurn = false; G.opsUsed = 0;
+  G.launchedThisTurn = 0; G.invadedThisTurn = false; G.opsUsed = 0; G.opsBonus = 0;
   G.turn++;
   G.date = new Date(G.startDate.getTime() + (G.turn - 1) * 7 * 86400000);
   G.history.push({ defcon: G.defcon, integrity: Math.max(0, G.integrity) });
 
   const events = G.events; G.events = [];
   const report = buildReport(events, net);
+  report.markets = markets;
 
   const finish = () => {
     refresh();
     const outcome = checkGameOver();
     if (outcome) { showGameOver(outcome); return; }
     if (G.call) setTimeout(() => Sound.ring(), 400);
-    if (settings.autoReport) openReport(report);
-    else toast(`Week ${G.turn} begins. Open Progress to see the report.`);
+    if (settings.autoReport) openReport(report, 'news', true);
+    else { toast(`Week ${G.turn} begins. Open Progress to see the report.`); showNextDecision(); }
     G.lastReport = report;
   };
   if (strike) {
@@ -1452,7 +1579,7 @@ function buildReport(events, income) {
   const p = P(), r = R();
   const news = [], posts = [], reactions = [];
   const nm = id => C(id).name;
-  const post = (text, img = null, viral = false) => posts.push({ who: pick(POSTERS), text, img, ...postStats(viral || !!img) });
+  const post = (text, img = null, viral = false) => posts.push({ who: pickPerson(), text: casualize(text), img, ...postStats(viral || !!img) });
   const react = (id, text) => reactions.push({ who: nm(id), text });
   const others = Object.values(G.countries).filter(c => c.lean !== undefined && !c.owner);
   const allies = others.filter(c => c.ally);
@@ -1596,6 +1723,24 @@ function buildReport(events, income) {
           react(e.c, `"We demand an explanation from ${p.short}."`);
         }
         break;
+      case 'appoint':
+        news.push(`${e.name} named to lead ${p.adj} ${ROLE_NAMES[e.role]}`);
+        break;
+      case 'decision':
+        if (chance(0.6)) news.push(`${e.title.replace(/[.!?]$/, '')}: ${G.leader.title} ${G.leader.name.split(' ').pop()} decides to "${e.choice.replace(/\s*\(\$\d+B\)/, '')}"`);
+        break;
+      case 'new_leader':
+        news.push(`${p.adj.toUpperCase()} ${G.leader.title.toUpperCase()} ${e.old.toUpperCase()} OUT; ${e.name.toUpperCase()} TAKES POWER`);
+        post(`wait... we have a new ${G.leader.title.toLowerCase()}?? since when?? #${tag(e.name).slice(1)}`, null, true);
+        post(`Everyone acting like this is normal. It is not normal. #${pathNames()[e.path].replace(/[^A-Za-z]/g, '')}`);
+        others.slice(0, 2).forEach(c => react(c.id, `"We are following the sudden change of government in ${p.name} with concern."`));
+        break;
+      case 'defended':
+        news.push(`${p.adj} troops repel ${nm(e.a)} from ${nm(e.c)}`);
+        post(`${p.short} showed up for ${nm(e.c)} today. Respect. #StandWith${tag(nm(e.c)).slice(1)}`, 'tanks');
+        react(e.c, `"We will never forget that ${p.short} stood with us."`);
+        react(e.a, `"${p.short} has interfered in a regional matter."`);
+        break;
       case 'call':
         news.push(e.text);
         break;
@@ -1619,7 +1764,26 @@ function buildReport(events, income) {
     `Gas prices are up again. Classic.`,
     `Watching the news with popcorn and anxiety in equal amounts.`,
   ];
+  // World news from nation actions
+  const wn = (G.worldNotes || []);
+  wn.filter(n => n.head).slice(0, 3).forEach(n => {
+    news.push(n.head);
+    if (chance(0.5)) post(`${n.head}?? ${pick(['wild week', 'this is getting scary', 'didn\'t have that on my bingo card', 'praying for everyone there'])} ${tag(C(n.c).name)}`);
+  });
   while (posts.length < 3) post(pick(filler));
+  // News organizations share links
+  const orgN = Math.min(2, news.length);
+  for (let i = 0; i < orgN; i++) {
+    const h = news[i];
+    posts.splice(randi(0, posts.length), 0, { who: pick(NEWS_ORGS), text: newsCase(h.replace(/^[☢️⚠️\s]+/u, '')), link: { title: newsCase(h.replace(/^[☢️⚠️\s]+/u, '')), site: 'globaldispatch.news' }, ...postStats(true) });
+  }
+  // A reply and a quote post
+  if (posts.length >= 2) {
+    const tgt = pick(posts);
+    posts.push({ who: pickPerson(), text: casualize(pick(['this is exactly what I was afraid of', 'source? 🤨', 'ratio', 'touch grass', 'can we go one week without this', 'this aged well', 'genuinely terrifying'])), replyTo: tgt.who.h, ...postStats(false) });
+    const q = pick(posts.filter(x => !x.replyTo));
+    posts.push({ who: pickPerson(), text: casualize(pick(['not the timeline I wanted', 'screenshotting this for the history books', 'everyone needs to read this', 'yep. we\'re cooked', 'and people said I was overreacting'])), quote: q, ...postStats(false) });
+  }
   if (!news.length) news.push(`A quiet week in world affairs.`);
   if (reactions.length < 2) {
     const friendly = others.filter(c => c.relation >= 30), hostile = others.filter(c => c.relation <= -20);
@@ -1627,7 +1791,7 @@ function buildReport(events, income) {
     if (hostile.length) react(pick(hostile).id, `"${p.short} continues to threaten world peace."`);
     if (reactions.length < 2) react(pick(others).id, `"We are watching events closely."`);
   }
-  return { turn: G.turn, date: new Date(G.date), defcon: G.defcon, news, posts: posts.slice(0, 7), reactions: reactions.slice(0, 8), income, events };
+  return { turn: G.turn, date: new Date(G.date), defcon: G.defcon, news, articles: makeArticles(news), briefs: wn.slice(0, 12), posts: posts.slice(0, 10), reactions: reactions.slice(0, 8), income, events };
 }
 
 const ICONS = {
@@ -1639,6 +1803,10 @@ const ICONS = {
   verified: '<svg class="tw-check" viewBox="0 0 24 24"><path d="M22.3 12c0-1.4-.8-2.6-2-3.2.4-1.3.1-2.8-.9-3.7-1-1-2.4-1.3-3.7-.9C15.1 3 13.6 2.2 12 2.2S8.9 3 8.3 4.2c-1.3-.4-2.8-.1-3.7.9-1 1-1.3 2.4-.9 3.7C2.5 9.4 1.7 10.6 1.7 12s.8 2.6 2 3.2c-.4 1.3-.1 2.8.9 3.7 1 1 2.4 1.3 3.7.9.6 1.2 1.9 2 3.3 2s2.7-.8 3.3-2c1.3.4 2.8.1 3.7-.9 1-1 1.3-2.4.9-3.7 1.2-.6 2-1.8 2-3.2zm-11.6 4.6L6.8 12.7l1.4-1.4 2.5 2.5 5.2-5.6 1.5 1.3-6.7 7.1z" fill="#1d9bf0"/></svg>',
 };
 function linkify(t) { return esc(t).replace(/(^|\s)([#@][A-Za-z0-9_]+)/g, '$1<span class="tw-link">$2</span>'); }
+function feedAvatar(who) {
+  if (who.org) return `<div class="tw-av org" style="background:${who.color}">${esc(who.short)}</div>`;
+  return `<div class="tw-av">${avatarSVG(who.h)}</div>`;
+}
 function renderFeed(rep) {
   const tags = {};
   for (const p of rep.posts) for (const m of p.text.matchAll(/#[A-Za-z0-9]+/g)) tags[m[0]] = (tags[m[0]] || 0) + p.likes;
@@ -1647,14 +1815,18 @@ function renderFeed(rep) {
   const trending = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const trend = `<div class="tw-trends"><h4>Trending in ${esc(P().short)}</h4>${trending.map(([t, n], i) =>
     `<div class="tw-trend"><small>${i + 1} · Trending</small><b>${esc(t)}</b><small>${kfmt(Math.round(n * 3.7))} posts</small></div>`).join('')}</div>`;
+  const head = p => `<div class="tw-head"><b>${esc(p.who.n)}</b>${p.who.v ? ICONS.verified : ''}<span>@${esc(p.who.h)} · ${p.time}</span><span class="tw-more">···</span></div>`;
   const posts = rep.posts.map(p => {
     const im = p.img && POST_IMAGES[p.img];
     return `<article class="tw">
-      <div class="tw-av" style="background:${p.who.bg}">${p.who.av}</div>
+      ${feedAvatar(p.who)}
       <div class="tw-main">
-        <div class="tw-head"><b>${esc(p.who.n)}</b>${p.who.v ? ICONS.verified : ''}<span>@${esc(p.who.h)} · ${p.time}</span><span class="tw-more">···</span></div>
+        ${head(p)}
+        ${p.replyTo ? `<div class="tw-reply">Replying to <span class="tw-link">@${esc(p.replyTo)}</span></div>` : ''}
         <div class="tw-text">${linkify(p.text)}</div>
         ${im ? `<div class="tw-img" style="background:${im[1]}"><span class="tw-emoji">${im[0]}</span><span class="tw-cap">${esc(im[2])}</span></div>` : ''}
+        ${p.link ? `<div class="tw-linkcard"><div class="tw-linkimg">📰</div><div><small>${esc(p.link.site)}</small><b>${esc(p.link.title)}</b></div></div>` : ''}
+        ${p.quote ? `<div class="tw-quote"><div class="tw-qhead">${p.quote.who.org ? '' : `<span class="tw-qav">${avatarSVG(p.quote.who.h)}</span>`}<b>${esc(p.quote.who.n)}</b><span>@${esc(p.quote.who.h)} · ${p.quote.time}</span></div><div>${linkify(p.quote.text)}</div></div>` : ''}
         <div class="tw-actions">
           <span class="a-reply">${ICONS.reply}${kfmt(p.replies)}</span>
           <span class="a-repost">${ICONS.repost}${kfmt(p.reposts)}</span>
@@ -1668,13 +1840,14 @@ function renderFeed(rep) {
   return `<div class="tw-wrap"><div class="tw-feed"><div class="tw-tabs"><span class="on">For you</span><span>Following</span></div>${posts}</div>${trend}</div>`;
 }
 
-function openReport(rep, tab = 'news') {
+function openReport(rep, tab = 'news', thenDecide = null) {
+  if (thenDecide !== null) G.reportThenDecide = thenDecide;
   if (!rep) { toast('No report yet. Play a turn first!'); return; }
   G.lastReport = rep; reportTab = tab;
   const tabs = [['news', '📰 Headlines'], ['social', '📱 Social Media'], ['diplo', '🌐 Diplomatic Reactions'], ['intel', '🗂️ Intel & Economy']]
     .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="report-tab" data-tab="${k}">${l}</button>`).join('');
   let body = '';
-  if (tab === 'news') body = rep.news.map(n => `<div class="headline">${esc(n)}</div>`).join('');
+  if (tab === 'news') body = renderNews(rep);
   if (tab === 'social') body = renderFeed(rep);
   if (tab === 'diplo') body = rep.reactions.map(r => `<div class="reaction"><b>${esc(r.who)}:</b> ${esc(r.text)}</div>`).join('');
   if (tab === 'intel') {
@@ -1695,7 +1868,8 @@ function openReport(rep, tab = 'news') {
     ${G.defcon === 1 && G.b.radar === 0 ? `<p class="note">At DEFCON 1 without radar, you won't see a launch coming. Consider researching Early Warning Radar.</p>` : ''}`;
   }
   openModal(`Week ${rep.turn} report · ${shortDate(rep.date)}`, `<div class="tabs">${tabs}</div>${body}
-    <div class="actions"><button class="btn primary" data-action="close-modal">Continue</button></div>`);
+    <div class="actions"><button class="btn primary" data-action="close-modal">Continue</button></div>`,
+    { onClose: () => { if (G && G.reportThenDecide) { G.reportThenDecide = false; showNextDecision(); } } });
 }
 let reportTab = 'news';
 
@@ -1760,6 +1934,7 @@ function tutorialSteps() {
     ['#cabinet', `The file cabinet holds Research, Diplomacy, Economy and Intelligence. Economy's Build tab has silos, factories, missiles, power plants and more, and every building shows up as a colored dot on the globe. Intelligence lets you run spy operations to influence countries.`],
     ['#btn-research', 'Research is also up here. Some buildings stay locked until you research them, so pick a project early!'],
     ['#btn-progress', 'Progress shows the date you started, today\'s date, and your timeline.'],
+    ['#bottombar', 'Down here is your leader, your Army, Navy and Air Force commanders (click a slot to pick a general), your armed forces, and your Power Paths. Decisions will pop up during the game: who you favor decides who holds power.'],
     ['#btn-next', 'When you\'re done, press Next Turn. Each turn is one week. Afterwards you\'ll see headlines, social media posts and diplomatic reactions.'],
     [null, `Your goal: survive ${G.maxTurns} weeks without nukes destroying your country. More silos and submarine bases make your strikes stronger, but the best war is the one that never starts. Meow. 🐾`],
   ];
@@ -1826,10 +2001,15 @@ const actions = {
   'close-modal': closeModal,
   'zoom-in': () => zoomGlobe(1.3),
   'zoom-out': () => zoomGlobe(1 / 1.3),
-  'globe-home': () => { Globe.zoom = 1; flyTo(geoCenter(G.side)); },
+  'globe-home': () => { Globe.zoomTarget = 1; flyTo(geoCenter(G.side)); },
   'globe-rival': () => flyTo(geoCenter(G.rivalId)),
   cabinet: openCabinet,
   research: openResearch,
+  recruit: b => recruit(b.dataset.key, Number(b.dataset.n)),
+  'pick-general': b => openGeneralPicker(b.dataset.role),
+  appoint: b => appoint(b.dataset.role, b.dataset.id),
+  power: () => openPower(),
+  decide: b => decide(Number(b.dataset.i)),
   intel: b => { modalOnClose = null; selectedCountry = null; updateMap(); openIntel(b.dataset.id); },
   'run-op': b => runOp(b.dataset.key),
   diplomacy: openDiplomacy,
