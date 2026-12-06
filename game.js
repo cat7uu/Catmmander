@@ -376,6 +376,7 @@ function incomeBreakdown() {
   if (G.paths.industry >= 50) { rows.push([`${pathNames().industry} boom (+10%)`, gross * 0.1]); }
   if (leaderIs('industry')) rows.push(['Tycoon government (+25%)', gross * 0.25]);
   gross = rows.reduce((s, r) => s + r[1], 0);
+  if (G.civilWar) { const f = civilWarIncomeFactor(); rows.push(['Civil war chaos', -gross * (1 - f)]); }
   const uk = UNITS.reduce((s, u) => s + G.units[u.key] * u.upkeep * (u.key === 'ships' && genOn('spruance') ? 0.5 : 1), 0);
   if (uk) rows.push([`Armed forces upkeep`, -uk]);
   const upkeep = b.silo * 3 + b.airbase * 3 + b.radar * 1 + b.defense * 2 + b.subbase * 4;
@@ -416,7 +417,7 @@ function statusOf(c) {
   return 'Neutral';
 }
 function classOf(c) {
-  if (c.id === G.side) return 'you';
+  if (c.id === G.side) return G.civilWar ? 'you cw-home' : 'you';
   if (c.id === G.rivalId) return 'rival';
   if (c.owner === 'player') return 'occ-p';
   if (c.owner === 'rival') return 'occ-r';
@@ -458,6 +459,8 @@ let modalOnClose = null;
 function openModal(title, html, { onClose = null, locked = false } = {}) {
   $('#modal-title').textContent = title;
   $('#modal-body').innerHTML = html;
+  const box = $('#modal .modal-box');
+  if ($('#modal').classList.contains('hidden') || title === 'Decision') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
   $('#modal').classList.remove('hidden');
   $('#modal .close-btn').classList.toggle('hidden', locked);
   modalOnClose = onClose;
@@ -713,8 +716,10 @@ function renderGlobe() {
   let cities = '';
   if (z >= 2.2 && window.CITIES) {
     const taken = [];
+    const cwNames = G.civilWar ? new Set(G.civilWar.cities.map(c => c.name)) : null;
     for (const [name, lon, lat, rank] of CITIES) {
       if (rank > 1 && z < 4) continue;
+      if (cwNames && cwNames.has(name)) continue;
       const ll = [lon, lat];
       if (!visible(ll)) continue;
       const q = Globe.proj(ll);
@@ -724,7 +729,7 @@ function renderGlobe() {
       cities += `<g class="city r${rank}" transform="translate(${q[0].toFixed(1)},${q[1].toFixed(1)})">${rank === 1 ? '<rect x="-3" y="-3" width="6" height="6"/>' : '<circle r="2.6"/>'}<text x="6" y="4">${esc(name)}</text></g>`;
     }
   }
-  $('#cities').innerHTML = cities;
+  $('#cities').innerHTML = cities + civilWarMarkers();
   // Building sites
   const sr = clamp(3 + Globe.zoom * 0.9, 3.5, 8);
   let sites = '';
@@ -1011,6 +1016,7 @@ const countryActions = {
 function launchStrike() {
   const n = Number(($('#launch-n') || {}).value || 0);
   if (!n || G.defcon > 2) return;
+  if (!holdsCapital()) { toast(`You don't hold ${P().capital}. The launch codes are out of your reach.`); return; }
   closeModal();
   G.nukes -= n; G.launchedThisTurn += n;
   const intercepted = Math.round(n * G.rival.defense * rand(0.7, 1.3));
@@ -1502,6 +1508,7 @@ function endTurn() {
     }
   } else G.rival.preparing = false;
 
+  politicsTurn(net);
   rollDecision();
   const markets = updateMarkets();
   // Phone calls
@@ -1560,6 +1567,7 @@ function randomEvent() {
 function checkGameOver() {
   if (G.over) return null;
   if (G.integrity <= 0) return 'lose';
+  if (G.cwLost) return 'civil_lose';
   if (G.rival.integrity <= 0) return 'pyrrhic';
   if (G.turn > G.maxTurns) return 'survive';
   return null;
@@ -1727,7 +1735,8 @@ function buildReport(events, income) {
         news.push(`${e.name} named to lead ${p.adj} ${ROLE_NAMES[e.role]}`);
         break;
       case 'decision':
-        if (chance(0.6)) news.push(`${e.title.replace(/[.!?]$/, '')}: ${G.leader.title} ${G.leader.name.split(' ').pop()} decides to "${e.choice.replace(/\s*\(\$\d+B\)/, '')}"`);
+        if (e.head) news.push(e.head);
+        else if (chance(0.6)) news.push(`${e.title.replace(/[.!?]$/, '')}: ${G.leader.title} ${G.leader.name.split(' ').pop()} decides to "${e.choice.replace(/\s*\(\$\d+B\)/, '')}"`);
         break;
       case 'new_leader':
         news.push(`${p.adj.toUpperCase()} ${G.leader.title.toUpperCase()} ${e.old.toUpperCase()} OUT; ${e.name.toUpperCase()} TAKES POWER`);
@@ -1752,6 +1761,8 @@ function buildReport(events, income) {
         if (e.tag === 'alarm') post(`So there was almost a nuclear war because of a glitch?? Cool cool cool.`);
         if (e.tag === 'parade') post(`${r.short}'s parade looked scary ngl`, 'parade');
         break;
+      default:
+        politicsReport(e, news, post);
     }
   }
   // Background chatter so every week has something
@@ -1902,6 +1913,7 @@ function showGameOver(outcome) {
   const titles = {
     lose: ['💀 Your country has been destroyed', `${R().short}'s missiles reached their targets. The cat advisor sits alone among the ruins. There are no winners in nuclear war.`],
     pyrrhic: ['☢️ Pyrrhic victory', `${R().name} has been destroyed... but so has much of the world. Your country is ${Math.round(G.integrity)}% intact and ${G.casualties} million people are gone. History will not be kind.`],
+    civil_lose: ['🔥 Your faction has been defeated', G.cwWinner ? `The ${G.cwWinner} has taken control of ${P().short}. Your faction is finished and its leaders have fled abroad.` : `Your last stronghold has fallen and your faction is finished. ${P().short}'s civil war goes on without you.`],
     survive: ['🕊️ You survived!', `${G.maxTurns} weeks have passed and your country is ${Math.round(G.integrity)}% intact. ${G.integrity >= 99 ? 'Not a single nuke hit your soil. The cat is very proud of you.' : 'It was close, but you made it.'}`],
   };
   const [title, text] = titles[outcome];
@@ -1934,7 +1946,7 @@ function tutorialSteps() {
     ['#cabinet', `The file cabinet holds Research, Diplomacy, Economy and Intelligence. Economy's Build tab has silos, factories, missiles, power plants and more, and every building shows up as a colored dot on the globe. Intelligence lets you run spy operations to influence countries.`],
     ['#btn-research', 'Research is also up here. Some buildings stay locked until you research them, so pick a project early!'],
     ['#btn-progress', 'Progress shows the date you started, today\'s date, and your timeline.'],
-    ['#bottombar', 'Down here is your leader, your Army, Navy and Air Force commanders (click a slot to pick a general), your armed forces, and your Power Paths. Decisions will pop up during the game: who you favor decides who holds power.'],
+    ['#bottombar', 'Down here is your leader, your Army, Navy and Air Force commanders (click a slot to pick a general), your armed forces, and your Power Paths. Decisions will pop up during the game: who you favor decides who holds power. Click your leader to see the state of the nation, from Collapsing to Flourishing. If it collapses, civil war breaks out!'],
     ['#btn-next', 'When you\'re done, press Next Turn. Each turn is one week. Afterwards you\'ll see headlines, social media posts and diplomatic reactions.'],
     [null, `Your goal: survive ${G.maxTurns} weeks without nukes destroying your country. More silos and submarine bases make your strikes stronger, but the best war is the one that never starts. Meow. 🐾`],
   ];

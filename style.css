@@ -464,3 +464,76 @@ body.no-anim *, body.no-anim *::before { transition: none !important; }
 #map .city rect, #map .city circle { fill: #f8fafc; stroke: #0b1210; stroke-width: 1.2; }
 #map .city text { font: 600 11px system-ui, sans-serif; fill: #f8fafc; paint-order: stroke; stroke: #0b1210; stroke-width: 3px; stroke-linejoin: round; }
 #map .city.r1 text { font-size: 12px; }
+
+/* ---------- Smoother popups ---------- */
+.modal-box.pop { animation: modal-in .32s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+#modal:not(.hidden) { animation: fade-in .25s ease; }
+@keyframes fade-in { from { background: rgba(0,0,0,0); } }
+.decision-opt { animation: opt-in .35s ease both; transition: transform .15s, border-color .15s, background .15s; }
+.decision-opt:hover { transform: translateX(4px); }
+@keyframes opt-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.dec-ribbon { display: flex; justify-content: space-between; gap: 1rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+  font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: .45rem; margin-bottom: .8rem; }
+.dec-ribbon.dom span:first-child { color: var(--warn); }
+.dec-stab { font-size: .8rem; color: var(--muted); margin: .6rem 0 .2rem; }
+.dec-result { animation: opt-in .35s ease both; }
+.dec-result h2 { font-family: Georgia, serif; letter-spacing: 0; margin: .2rem 0 .4rem; }
+.dec-delta { font-size: .95rem; }
+.neg { color: var(--danger, #ef4444); font-weight: 700; }
+
+/* ---------- Stability meter ---------- */
+.stab-meter { margin: .6rem 0 .4rem; }
+.stab-track { position: relative; height: 18px; border-radius: 9px; border: 1px solid #00000080;
+  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 15%, #f97316 30%, #eab308 45%, #84cc16 62%, #22c55e 78%, #10b981 100%); }
+.stab-meter.small .stab-track { height: 12px; }
+.stab-mark { position: absolute; top: -5px; width: 6px; height: calc(100% + 10px); margin-left: -3px; background: #fff; border-radius: 3px;
+  box-shadow: 0 0 0 2px #0b1210, 0 0 10px #fff8; transition: left 1.1s cubic-bezier(.3,.8,.3,1); }
+.stab-ends { display: flex; justify-content: space-between; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-top: .35rem; }
+.stab-ends span:first-child { color: #f87171; } .stab-ends span:last-child { color: #34d399; }
+.stab-title { margin: 1rem 0 .2rem; font-size: 1rem; }
+.stab-warn { background: #450a0a; border: 1px solid #dc2626; border-radius: 6px; padding: .5rem .7rem; }
+.stab-warn.soft { background: #422006; border-color: #f97316; }
+.stab-factors { list-style: none; padding: 0; margin: 0; font-size: .85rem; }
+.stab-factors li { display: flex; justify-content: space-between; gap: .8rem; padding: .25rem 0; border-bottom: 1px dashed var(--line); }
+.stab-spark { width: 100%; height: 60px; background: var(--panel-2); border-radius: 6px; }
+.stab-spark polyline { fill: none; stroke: #34d399; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.stab-spark .danger-line { stroke: #dc2626; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.leader-head { display: flex; gap: 1rem; align-items: center; }
+.leader-head h2 { margin: 0; font-family: Georgia, serif; letter-spacing: 0; }
+.leader-head p { margin: .2rem 0; }
+.portrait.leader-big { width: 84px; height: 96px; }
+.leader-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }
+@media (max-width: 600px) { .leader-cols { grid-template-columns: 1fr; } }
+.mini-stab { display: block; width: 110px; height: 5px; background: #ffffff1a; border-radius: 3px; margin: 2px 0 1px; overflow: hidden; }
+.mini-stab i { display: block; height: 100%; transition: width .8s ease; }
+.cw-slot { border-color: #dc2626 !important; animation: blink 1.6s infinite; }
+
+/* ---------- Civil war ---------- */
+.cw-intro { background: #2a0a0a; border: 1px solid #7f1d1d; border-radius: 8px; padding: .6rem .9rem; margin-bottom: .8rem; }
+.faction-card { border-top: 4px solid var(--fc); }
+.cw-table { display: flex; flex-direction: column; gap: .35rem; margin: .6rem 0 1rem; }
+.cw-row { display: grid; grid-template-columns: 12px minmax(140px, 1.3fr) 1fr 3rem 3.4rem 3.6rem; gap: .5rem; align-items: center;
+  background: var(--panel-2); border-radius: 6px; padding: .35rem .5rem; font-size: .85rem; }
+.cw-row.me { outline: 2px solid var(--warn); }
+.cw-row.out { opacity: .4; }
+.cw-dot { width: 12px; height: 12px; border-radius: 50%; }
+.cw-name { display: flex; flex-direction: column; line-height: 1.15; }
+.cw-name small { color: var(--muted); font-size: .7rem; }
+.cw-bar { height: 8px; background: #ffffff14; border-radius: 4px; overflow: hidden; }
+.cw-bar i { display: block; height: 100%; transition: width .8s; }
+.cw-num { text-align: right; font-variant-numeric: tabular-nums; }
+.cw-orders { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.cw-cities { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cw-city { background: var(--panel-2); border: 1px solid var(--line); border-left: 4px solid var(--fc); border-radius: 6px; padding: .3rem .55rem; font-size: .82rem; }
+.cw-city small { color: var(--muted); margin-left: .25rem; }
+.cw-city:hover, .cw-city.on { border-color: var(--warn); background: #2b2410; }
+.cw-log { font-size: .82rem; color: var(--muted); padding-left: 1.1rem; }
+@media (max-width: 600px) { .cw-row { grid-template-columns: 12px 1fr 3rem 3.4rem; } .cw-row .cw-bar, .cw-row .cw-num:last-child { display: none; } }
+#map .cw-mark circle { stroke: #fff; stroke-width: 1.5; }
+#map .cw-mark text { font: 700 11px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0b1210; stroke-width: 3px; }
+#map .country.cw-home { fill: #4b5563 !important; stroke: #9ca3af; }
+#map .cw-mark circle { stroke: #0b1210; stroke-width: 2; }
+#map .cw-mark .cw-ring { fill: none; stroke-width: 2; stroke-opacity: .7; }
+.cw-slot { animation: cw-glow 1.6s infinite; }
+@keyframes cw-glow { 50% { box-shadow: 0 0 0 3px #dc262680, 0 0 14px #dc2626; } }

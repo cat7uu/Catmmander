@@ -219,7 +219,8 @@ function portrait(id, cls = 'portrait') { return `<img class="${cls}" src="img/g
 
 function renderBottomBar() {
   if (!G) return;
-  const L = G.leader;
+  ensurePolitics();
+  const L = G.leader, st = stabState(), sv = Math.round(G.stability);
   const slot = (role) => {
     const g = G.generals[role] ? genById(G.generals[role]) : null;
     return `<button class="slot" data-action="pick-general" data-role="${role}">
@@ -228,10 +229,12 @@ function renderBottomBar() {
     </button>`;
   };
   $('#bottombar').innerHTML = `
-    <button class="slot leader" data-action="power">
+    <button class="slot leader" data-action="leader" title="State of the nation">
       <span class="portrait">${avatarSVG(L.seed, { noBeard: true, shirt: '#1f2937', bg: '#cbd5e1' })}</span>
-      <span class="slot-text"><small>${esc(L.title)}</small><b>${esc(L.name)}</b><em>${L.path ? esc(pathNames()[L.path] + ' regime') : 'Elected government'}</em></span>
+      <span class="slot-text"><small>${esc(L.title)}</small><b>${esc(L.name)}</b>
+        <span class="mini-stab"><i style="width:${sv}%;background:${st.color}"></i></span><em style="color:${st.color}">${G.civilWar ? 'Civil war!' : `${st.name} · ${sv}%`}</em></span>
     </button>
+    ${G.civilWar ? `<button class="slot tool cw-slot" data-action="war-room"><span class="big-ico">⚔️</span><span class="slot-text"><small>Civil war</small><b>War Room</b><em>You hold ${Math.round(cwShare(G.civilWar.side) * 100)}% of the country</em></span></button>` : ''}
     ${slot('army')}${slot('navy')}${slot('air')}
     <button class="slot tool" data-action="open-economy" data-tab="military"><span class="big-ico">🪖</span><span class="slot-text"><small>Armed forces</small><b>${G.units.soldiers} div · ${G.units.tanks} tanks</b><em>${G.units.ships} ships · ${G.units.planes} squadrons</em></span></button>
     <button class="slot tool" data-action="power"><span class="big-ico">🏛️</span><span class="slot-text"><small>Power paths</small><b>${pathSummary()}</b><em>Who really runs things</em></span></button>`;
@@ -495,7 +498,7 @@ function nationsAct() {
       ['lean_player', 4], ['lean_rival', 4], ['protest', c.stability < 50 ? 6 : 2], ['election', 3],
       ['coup', c.stability < 30 ? 6 : 0.3], ['clash', nbs.length ? 1.2 : 0],
       ['nukes', c.def >= 30 && !c.nukeProgram ? 0.4 : 0],
-      ['ask_alliance', c.relation > 55 && !c.ally ? 2 : 0], ['ask_aid', c.wealth <= 3 && c.relation > 10 ? 1.2 : 0],
+      ['ask_alliance', c.relation > 55 && !c.ally ? 0.8 : 0], ['ask_aid', c.wealth <= 3 && c.relation > 10 ? 1.2 : 0],
       ['join_rival', c.relation < -25 && c.relation > -40 ? 3 : 0],
     ];
     let tot = opts.reduce((s, o) => s + o[1], 0), roll = Math.random() * tot, act = 'develop';
@@ -520,7 +523,6 @@ function nationsAct() {
       case 'disaster':
         c.wealth = Math.max(1, c.wealth - 1); c.stability -= 8;
         note(c, `Hit by ${pick(['a powerful earthquake', 'severe flooding', 'a cyclone', 'wildfires', 'a drought'])}.`, 3, `Disaster strikes ${c.name}`);
-        if (c.relation > -20 && G.queue.length < 3 && chance(0.4)) G.queue.push(aidDecision(c, true));
         break;
       case 'praise': changeRel(c, 3); note(c, `Praised ${p.name} in a speech.`, 1); break;
       case 'condemn': changeRel(c, -3); note(c, `Condemned ${p.name}'s policies.`, 1.5, `${c.name} slams ${p.short}`); break;
@@ -551,7 +553,7 @@ function nationsAct() {
       }
       case 'nukes': c.nukeProgram = true; addTension(3); note(c, 'Announced a nuclear weapons program.', 5, `${c.name} announces nuclear weapons program`); break;
       case 'ask_alliance': note(c, `Asked to join an alliance with ${p.short}.`, 1.5); if (G.queue.length < 3) G.queue.push(allianceDecision(c)); break;
-      case 'ask_aid': note(c, `Asked ${p.short} for economic aid.`, 1); if (G.queue.length < 3) G.queue.push(aidDecision(c, false)); break;
+      case 'ask_aid': note(c, `Asked ${p.short} for economic aid.`, 1); c.wantsAid = G.turn; break;
       case 'join_rival': c.relation = -45; c.trade = false; note(c, `Joined the ${r.short} bloc.`, 3, `${c.name} joins ${r.short}-led bloc`); break;
     }
     c.stability = clamp(c.stability, 0, 100);
