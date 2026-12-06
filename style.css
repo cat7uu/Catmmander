@@ -169,32 +169,46 @@ body:not(.no-anim) #phone.ringing svg { animation: shake .4s linear infinite; }
 #log { list-style: none; padding: 0; margin: 0; font-size: .78rem; display: flex; flex-direction: column; gap: .35rem; }
 #log li { border-left: 2px solid var(--line); padding-left: .4rem; color: #c8d6d0; }
 
-/* ---------- Map ---------- */
-#map .ocean { fill: #071a24; }
-#map .grid line { stroke: #0f2f3c; stroke-width: 1; }
-#map .continent { fill: #12261f; stroke: none; }
-#map .country polygon { stroke: #0b1210; stroke-width: 1.5; cursor: pointer; transition: fill-opacity .2s; fill: #4b5563; }
-#map .country:hover polygon { fill-opacity: .85; stroke: #fff; }
-#map .country.selected polygon { stroke: var(--warn); stroke-width: 2.5; }
-#map .country.you polygon { fill: var(--p); }
-#map .country.rival polygon { fill: var(--r); }
-#map .country.ally polygon { fill: var(--p); fill-opacity: .55; }
-#map .country.trade polygon { fill: #14b8a6; fill-opacity: .6; }
-#map .country.bloc polygon { fill: var(--r); fill-opacity: .38; }
-#map .country.occ-p polygon { fill: url(#hatch-p); }
-#map .country.occ-r polygon { fill: url(#hatch-r); }
-#map .country text {
+/* ---------- Globe ---------- */
+#map { touch-action: none; cursor: grab; background: radial-gradient(circle at 50% 50%, #0a1d26, #03080b 75%); }
+#map:active { cursor: grabbing; }
+#map .sphere { stroke: #1d5a74; stroke-width: 1; }
+#map .graticule { fill: none; stroke: #1b4a5e; stroke-width: .5; stroke-opacity: .6; }
+#map .country { stroke: #0b1210; stroke-width: .6; cursor: pointer; fill: #4b5563; transition: fill-opacity .2s; }
+#map .country:hover { fill-opacity: .8; stroke: #fff; stroke-width: 1.2; }
+#map .country.selected { stroke: var(--warn); stroke-width: 2; }
+#map .country.you { fill: var(--p); }
+#map .country.rival { fill: var(--r); }
+#map .country.ally { fill: var(--p); fill-opacity: .55; }
+#map .country.trade { fill: #14b8a6; fill-opacity: .6; }
+#map .country.bloc { fill: var(--r); fill-opacity: .38; }
+#map .country.occ-p { fill: url(#hatch-p); }
+#map .country.occ-r { fill: url(#hatch-r); }
+#map .country.dot { stroke: #e5efe9; stroke-width: .8; fill-opacity: 1; }
+#map #labels text {
   font-size: 9px; fill: #f1f5f9; text-anchor: middle; pointer-events: none;
   paint-order: stroke; stroke: #0b1210; stroke-width: 2.5px; font-weight: 600;
 }
-#map .country.you text, #map .country.rival text { font-size: 12px; }
-body.hide-labels #map .country text { display: none; }
-#map .missile { fill: none; stroke-width: 1.6; stroke-linecap: round; animation: fly 1.4s linear forwards; }
-@keyframes fly { to { stroke-dashoffset: 0; } }
-#map .blast { fill: #fff7ad; transform-box: fill-box; transform-origin: center; animation: blast 1.4s ease-out forwards; }
-@keyframes blast { 0% { transform: scale(.1); opacity: 1; fill: #fff; } 40% { fill: #fb923c; } 100% { transform: scale(1.6); opacity: 0; fill: #7f1d1d; } }
-:root[data-graphics="high"] #map .country.you polygon,
-:root[data-graphics="high"] #map .country.rival polygon { filter: drop-shadow(0 0 4px rgba(255,255,255,.25)); }
+#map #labels text.big { font-size: 13px; }
+#map .missile { fill: none; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+#map .m-head { fill: #fff; pointer-events: none; }
+#map #fx { pointer-events: none; }
+:root[data-graphics="high"] #map .country.you,
+:root[data-graphics="high"] #map .country.rival { filter: drop-shadow(0 0 3px rgba(255,255,255,.3)); }
+:root[data-graphics="low"] #map .graticule { display: none; }
+#globe-search { position: absolute; top: 1rem; left: 1rem; }
+.search {
+  background: rgba(11,18,16,.9); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: .45rem .7rem; font: inherit; width: 220px; max-width: 60vw;
+}
+#modal-body .search { width: 100%; margin-bottom: .6rem; }
+#globe-controls { position: absolute; right: 1rem; top: 1rem; display: flex; flex-direction: column; gap: .35rem; }
+#globe-controls button {
+  width: 2.4rem; height: 2.4rem; border-radius: 8px; background: rgba(20,32,28,.92); border: 1px solid var(--line);
+  font-size: 1.2rem; font-weight: 700;
+}
+#globe-controls button:hover { border-color: var(--accent); }
+#legend .hint { margin-left: auto; font-style: italic; }
 
 /* ---------- Modal ---------- */
 #modal {
@@ -298,6 +312,7 @@ body.no-anim *, body.no-anim *::before { transition: none !important; }
   #sidebar { width: auto; flex-direction: row; padding: 0 .5rem .5rem; }
   #phone, #cabinet { flex: 1; }
   #log-box { display: none; }
-  #map { min-height: 45vh; }
+  #map { min-height: 55vh; }
+  .search { width: 170px; }
   #defcon .lvl { width: 2rem; font-size: .7rem; }
 }

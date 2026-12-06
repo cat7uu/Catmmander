@@ -10,3 +10,4 @@ Open `index.html` in any web browser. No install or build step is needed.
 - `index.html` – the screens (menu, settings, game)
 - `style.css` – the look
 - `game.js` – all the game logic
+- `lib/` – the globe libraries (D3, TopoJSON) and the world map data, with every nation

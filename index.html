@@ -118,7 +118,14 @@
     </header>
     <main id="game-main">
       <div id="map-wrap">
-        <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="map" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+        <div id="globe-search"><input id="country-search" class="search" list="country-list" placeholder="🔍 Find a country…" autocomplete="off"><datalist id="country-list"></datalist></div>
+        <div id="globe-controls">
+          <button data-action="zoom-in" title="Zoom in">+</button>
+          <button data-action="zoom-out" title="Zoom out">−</button>
+          <button data-action="globe-home" title="Center on your country">⌂</button>
+          <button data-action="globe-rival" title="Look at your rival">⚔</button>
+        </div>
         <div id="legend"></div>
       </div>
       <aside id="sidebar">
@@ -184,6 +191,10 @@
   <div id="flash"></div>
   <div id="toast"></div>
 </div>
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/world.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -54,6 +54,7 @@ function applySettings() {
   document.body.classList.toggle('no-anim', !settings.animations || settings.graphics === 'low');
   document.body.classList.toggle('hide-labels', !settings.labels);
   Sound.updateMusic();
+  if (G && Globe.built) requestGlobe();
 }
 function fillSettingsForm() {
   $$('[data-setting]').forEach(el => {
@@ -146,43 +147,53 @@ const SIDES = {
   china: { name: 'China', short: 'China', adj: 'Chinese', capital: 'Beijing', leader: 'the Premier', color: '#ef4444', base: 28, pop: 1410 },
 };
 
+// ---------- Countries: real shapes from world-atlas (Natural Earth) ----------
 // lean: +1 = friendly to America, -1 = friendly to China. wealth = trade value. def = defense strength.
-const COUNTRIES = [
-  { id: 'usa', name: 'United States', pts: '150,135 300,135 315,150 300,175 290,205 260,200 235,215 205,205 175,200 150,180' },
-  { id: 'china', name: 'China', pts: '700,132 760,136 820,130 845,145 845,185 820,215 780,225 740,215 735,200 705,185 690,160' },
-  { id: 'canada', name: 'Canada', lean: .9, wealth: 8, def: 20, pts: '110,60 340,55 345,100 315,130 300,135 150,135 120,110' },
-  { id: 'mexico', name: 'Mexico', lean: .4, wealth: 5, def: 15, pts: '175,200 205,205 235,215 245,235 252,256 230,250 205,235 185,220' },
-  { id: 'colombia', name: 'Colombia', lean: .3, wealth: 3, def: 12, pts: '262,262 300,252 318,268 300,288 272,286' },
-  { id: 'brazil', name: 'Brazil', lean: .1, wealth: 7, def: 22, pts: '300,288 318,268 360,285 388,305 378,350 345,380 315,370 302,330' },
-  { id: 'argentina', name: 'Argentina', lean: .1, wealth: 4, def: 14, pts: '302,330 315,370 345,380 330,410 316,460 300,455 294,400' },
-  { id: 'uk', name: 'United Kingdom', lean: .9, wealth: 9, def: 35, pts: '458,98 474,92 482,114 476,130 460,126' },
-  { id: 'france', name: 'France', lean: .7, wealth: 9, def: 38, pts: '478,136 500,131 513,141 506,162 485,162 474,149' },
-  { id: 'germany', name: 'Germany', lean: .7, wealth: 10, def: 30, pts: '498,108 526,106 536,124 530,140 513,141 500,131' },
-  { id: 'ukraine', name: 'Ukraine', lean: .5, wealth: 3, def: 25, pts: '536,122 576,118 592,136 562,150 532,140' },
-  { id: 'russia', name: 'Russia', lean: -.8, wealth: 8, def: 80, pts: '530,58 900,45 922,95 882,120 822,130 760,136 700,132 642,135 592,136 576,118 536,122 526,106' },
-  { id: 'turkey', name: 'Turkey', lean: .2, wealth: 5, def: 30, pts: '548,160 600,155 616,170 590,182 553,176' },
-  { id: 'algeria', name: 'Algeria', lean: -.1, wealth: 3, def: 15, pts: '466,178 525,176 532,212 478,216' },
-  { id: 'egypt', name: 'Egypt', lean: .1, wealth: 4, def: 20, pts: '538,192 580,192 586,230 544,230' },
-  { id: 'saudi', name: 'Saudi Arabia', lean: .4, wealth: 9, def: 25, pts: '590,200 626,206 646,240 610,256 586,232' },
-  { id: 'iran', name: 'Iran', lean: -.8, wealth: 4, def: 30, pts: '616,170 660,168 676,200 650,214 626,206' },
-  { id: 'pakistan', name: 'Pakistan', lean: -.5, wealth: 3, def: 30, pts: '662,176 690,170 697,204 672,214' },
-  { id: 'india', name: 'India', lean: .2, wealth: 8, def: 50, pts: '692,196 735,202 742,226 716,272 700,252 680,215 697,204' },
-  { id: 'korea', name: 'S. Korea', lean: .8, wealth: 8, def: 35, pts: '848,152 862,150 864,178 850,182' },
-  { id: 'japan', name: 'Japan', lean: .9, wealth: 10, def: 35, pts: '876,148 890,142 897,174 882,196 872,180' },
-  { id: 'vietnam', name: 'Vietnam', lean: -.2, wealth: 4, def: 25, pts: '782,226 802,222 808,262 790,256' },
-  { id: 'indonesia', name: 'Indonesia', lean: 0, wealth: 5, def: 20, pts: '770,286 820,280 870,290 882,302 830,304 775,298' },
-  { id: 'australia', name: 'Australia', lean: .9, wealth: 8, def: 28, pts: '830,342 900,330 946,360 936,412 880,422 830,396' },
-  { id: 'nigeria', name: 'Nigeria', lean: 0, wealth: 4, def: 15, pts: '484,250 526,244 532,276 496,282' },
-  { id: 'kenya', name: 'Kenya', lean: .1, wealth: 2, def: 10, pts: '570,270 596,264 602,296 576,302' },
-  { id: 'safrica', name: 'South Africa', lean: .1, wealth: 4, def: 18, pts: '530,382 586,376 592,402 556,422 536,406' },
-];
-const CONTINENTS = [
-  '100,55 350,50 345,130 300,180 255,258 200,238 150,182 105,110',              // N. America
-  '258,262 320,254 392,302 380,358 332,412 318,466 294,456 290,380 266,300',   // S. America
-  '462,176 542,170 592,200 612,256 604,302 592,402 556,428 528,404 514,330 488,290 460,250 456,212', // Africa
-  '450,100 530,58 920,45 930,100 900,140 860,200 820,236 760,272 700,282 660,222 600,200 548,180 500,166 470,150', // Eurasia
-  '826,340 902,326 950,358 940,416 880,426 826,398',                            // Australia
-];
+// Countries not listed get values based on their size.
+const COUNTRY_INFO = {
+  '124': [.9, 8, 20], '484': [.4, 5, 15], '170': [.3, 3, 12], '076': [.1, 7, 22], '032': [.1, 4, 14],
+  '826': [.9, 9, 35], '250': [.7, 9, 38], '276': [.7, 10, 30], '804': [.5, 3, 25], '643': [-.8, 8, 80],
+  '792': [.2, 5, 30], '012': [-.1, 3, 15], '818': [.1, 4, 20], '682': [.4, 9, 25], '364': [-.8, 4, 30],
+  '586': [-.5, 3, 30], '356': [.2, 8, 50], '410': [.8, 8, 35], '392': [.9, 10, 35], '704': [-.2, 4, 25],
+  '360': [0, 5, 20], '036': [.9, 8, 28], '566': [0, 4, 15], '404': [.1, 2, 10], '710': [.1, 4, 18],
+  '408': [-.9, 1, 40], '158': [.8, 7, 30], '380': [.7, 8, 25], '724': [.6, 7, 22], '616': [.8, 5, 25],
+  '528': [.7, 6, 15], '056': [.7, 5, 12], '752': [.6, 5, 18], '578': [.7, 5, 15], '246': [.6, 4, 18],
+  '208': [.7, 4, 10], '300': [.6, 3, 18], '620': [.6, 3, 10], '376': [.9, 6, 40], '368': [.1, 3, 15],
+  '760': [-.7, 1, 15], '400': [.5, 2, 12], '784': [.4, 7, 15], '634': [.3, 6, 6], '414': [.5, 4, 8],
+  '512': [.3, 3, 10], '887': [-.2, 1, 10], '004': [-.2, 1, 20], '398': [-.3, 4, 15], '860': [-.3, 2, 12],
+  '112': [-.8, 2, 18], '050': [0, 3, 12], '104': [-.5, 2, 15], '764': [.3, 5, 18], '458': [.1, 5, 12],
+  '608': [.6, 4, 14], '116': [-.6, 1, 8], '418': [-.6, 1, 6], '496': [0, 1, 8], '554': [.8, 4, 10],
+  '192': [-.8, 1, 12], '862': [-.8, 3, 12], '604': [.2, 3, 10], '152': [.4, 4, 12], '068': [-.2, 1, 8],
+  '218': [.2, 2, 8], '231': [-.2, 2, 15], '024': [-.3, 2, 12], '180': [-.1, 1, 10], '504': [.4, 3, 15],
+  '434': [-.2, 2, 10], '788': [.2, 2, 8], '729': [-.4, 1, 10], '834': [-.1, 2, 8], '716': [-.5, 1, 8],
+  '288': [.2, 2, 8], '384': [.2, 2, 8], '686': [.2, 1, 6], '756': [.3, 6, 15], '040': [.4, 5, 10],
+  '348': [.3, 3, 10], '642': [.7, 3, 15], '203': [.6, 4, 10], '703': [.5, 2, 8], '688': [-.3, 2, 12],
+  '268': [.4, 1, 8], '031': [.1, 2, 10], '051': [-.1, 1, 8], '372': [.7, 5, 6], '352': [.8, 2, 3],
+  '702': [.3, 7, 12], '048': [.5, 3, 5],
+};
+const NAME_FIX = { '840': 'United States', '180': 'DR Congo', '410': 'South Korea', '408': 'North Korea' };
+const NO_PLAY = ['010', '260']; // Antarctica, French Southern Lands
+const SIDE_ISO = { usa: '840', china: '156' };
+
+const WORLD_FEATURES = (() => {
+  const f = topojson.feature(WORLD.topo, WORLD.topo.objects.countries).features.concat(WORLD.extra);
+  return f.filter(x => !NO_PLAY.includes(x.id));
+})();
+const COUNTRIES = WORLD_FEATURES.map(f => {
+  const iso = f.id || '';
+  const id = iso === SIDE_ISO.usa ? 'usa' : iso === SIDE_ISO.china ? 'china'
+    : iso ? 'c' + iso : 'n-' + f.properties.name.toLowerCase().replace(/[^a-z]+/g, '-');
+  const d = { id, name: NAME_FIX[iso] || f.properties.name, feature: f, area: d3.geoArea(f) };
+  f.gameId = id;
+  if (id !== 'usa' && id !== 'china') {
+    const info = COUNTRY_INFO[iso];
+    d.lean = info ? info[0] : 0;
+    d.wealth = info ? info[1] : clamp(1 + Math.round(d.area * 25), 1, 4);
+    d.def = info ? info[2] : clamp(6 + Math.round(d.area * 150), 5, 25);
+  }
+  return d;
+});
+COUNTRIES.sort((a, b) => a.name.localeCompare(b.name));
 
 const BUILDS = [
   { key: 'silo', name: 'Missile Silo', icon: '🚀', cost: 40, upkeep: 3, desc: '+5 launch capacity per turn and +5% strike damage.' },
@@ -380,71 +391,218 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal').classList.contains('hidden') && !$('#modal .close-btn').classList.contains('hidden')) closeModal();
 });
 
-// ---------- Map ----------
-function centroid(id) {
-  const pts = C(id).pts.split(' ').map(p => p.split(',').map(Number));
-  return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+// ---------- Globe ----------
+const Globe = {
+  proj: null, path: null, rotate: [0, -20], zoom: 1, w: 1000, h: 600,
+  els: {}, missiles: [], blasts: [], raf: 0, dragged: false, built: false,
+};
+const graticule = d3.geoGraticule10();
+function geoCenter(id) {
+  if (id === 'usa') return [-98, 39];
+  if (id === 'china') return [104, 34];
+  return d3.geoCentroid(C(id).feature);
 }
 function buildMap() {
   const svg = $('#map');
   svg.style.setProperty('--p', P().color);
   svg.style.setProperty('--r', R().color);
-  let h = `<defs>
+  svg.innerHTML = `<defs>
     <pattern id="hatch-p" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <rect width="6" height="6" style="fill:var(--p)" fill-opacity=".35"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--p)" stroke-width="3"/></pattern>
     <pattern id="hatch-r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
       <rect width="6" height="6" style="fill:var(--r)" fill-opacity=".25"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--r)" stroke-width="3"/></pattern>
-  </defs><rect class="ocean" width="1000" height="500"/><g class="grid">`;
-  for (let x = 50; x < 1000; x += 50) h += `<line x1="${x}" y1="0" x2="${x}" y2="500"/>`;
-  for (let y = 50; y < 500; y += 50) h += `<line x1="0" y1="${y}" x2="1000" y2="${y}"/>`;
-  h += '</g>';
-  for (const pts of CONTINENTS) h += `<polygon class="continent" points="${pts}"/>`;
+    <radialGradient id="ocean-grad" cx="40%" cy="35%" r="70%"><stop offset="0%" stop-color="#11405a"/><stop offset="100%" stop-color="#04121b"/></radialGradient>
+    <radialGradient id="atmo-grad" r="50%"><stop offset="86%" stop-color="#4ade80" stop-opacity=".22"/><stop offset="100%" stop-color="#4ade80" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle class="atmo" fill="url(#atmo-grad)"/>
+  <path class="sphere" fill="url(#ocean-grad)"/>
+  <path class="graticule"/>
+  <g id="countries"></g><g id="dots"></g><g id="labels"></g><g id="fx"></g>`;
+  const g = $('#countries'), dots = $('#dots');
+  Globe.els = {};
   for (const d of COUNTRIES) {
-    const [x, y] = centroid(d.id);
-    h += `<g class="country" data-id="${d.id}"><title>${esc(d.name)}</title><polygon points="${d.pts}"/><text x="${x.toFixed(0)}" y="${(y + 3).toFixed(0)}">${esc(d.name)}</text></g>`;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', 'country');
+    p.dataset.id = d.id;
+    const t = document.createElementNS(NS, 'title'); p.appendChild(t);
+    g.appendChild(p);
+    let dot = null;
+    if (d.area < 0.0004) { // tiny countries get a clickable dot
+      dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('class', 'country dot'); dot.dataset.id = d.id;
+      dot.appendChild(document.createElementNS(NS, 'title'));
+      dots.appendChild(dot);
+    }
+    Globe.els[d.id] = { path: p, dot, center: d3.geoCentroid(d.feature) };
   }
-  h += '<g id="fx"></g>';
-  svg.innerHTML = h;
-  $$('#map .country').forEach(g => g.addEventListener('click', () => { Sound.click(); openCountry(g.dataset.id); }));
+  const onClick = e => {
+    const el = e.target.closest('.country');
+    if (!el || Globe.dragged) return;
+    Sound.click(); openCountry(el.dataset.id);
+  };
+  g.onclick = onClick; dots.onclick = onClick;
+  if (!Globe.built) setupGlobeInput();
+  Globe.built = true;
+  const c = geoCenter(G.side);
+  Globe.rotate = [-c[0], -c[1] * 0.7]; Globe.zoom = 1;
+  $('#country-list').innerHTML = COUNTRIES.map(d => `<option value="${esc(d.name)}">`).join('');
   $('#legend').innerHTML = [
-    ['var(--p)', 'You', P().color], ['', 'Ally', P().color + '99'], ['', 'Trade partner', '#14b8a699'],
-    ['', 'Neutral', '#4b5563'], ['', `${R().short} bloc`, R().color + '66'], ['', 'Rival', R().color],
-  ].map(([, label, col]) => `<span><i style="background:${col}"></i>${esc(label)}</span>`).join('') +
-    `<span><i style="background:repeating-linear-gradient(45deg,${P().color} 0 2px,transparent 2px 5px)"></i>Occupied</span>`;
+    ['You', P().color], ['Ally', P().color + '99'], ['Trade partner', '#14b8a699'],
+    ['Neutral', '#4b5563'], [`${R().short} bloc`, R().color + '66'], ['Rival', R().color],
+  ].map(([label, col]) => `<span><i style="background:${col}"></i>${esc(label)}</span>`).join('') +
+    `<span><i style="background:repeating-linear-gradient(45deg,${P().color} 0 2px,transparent 2px 5px)"></i>Occupied</span>` +
+    `<span class="hint">Drag to spin · scroll to zoom</span>`;
+  resizeGlobe();
 }
-function updateMap() {
-  $$('#map .country').forEach(g => {
-    const c = C(g.dataset.id);
-    g.setAttribute('class', 'country ' + classOf(c) + (g.dataset.id === selectedCountry ? ' selected' : ''));
-    g.querySelector('title').textContent = `${c.name}: ${statusOf(c)}`;
+function resizeGlobe() {
+  const svg = $('#map');
+  const r = svg.getBoundingClientRect();
+  Globe.w = Math.max(300, r.width); Globe.h = Math.max(260, r.height);
+  svg.setAttribute('viewBox', `0 0 ${Globe.w} ${Globe.h}`);
+  renderGlobe();
+}
+function setupGlobeInput() {
+  const svg = $('#map');
+  let start = null;
+  svg.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY, r: [...Globe.rotate] };
+    Globe.dragged = false; Globe.flying = null;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) Globe.dragged = true;
+    if (!Globe.dragged) return;
+    const k = 0.32 / Globe.zoom;
+    Globe.rotate = [start.r[0] + dx * k, clamp(start.r[1] - dy * k, -85, 85)];
+    requestGlobe();
+  });
+  window.addEventListener('pointerup', () => { start = null; setTimeout(() => (Globe.dragged = false), 0); });
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoomGlobe(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+  }, { passive: false });
+  window.addEventListener('resize', () => { if (G && Globe.built) resizeGlobe(); });
+  $('#country-search').addEventListener('change', e => {
+    const d = COUNTRIES.find(c => c.name.toLowerCase() === e.target.value.trim().toLowerCase());
+    if (d) { e.target.value = ''; e.target.blur(); openCountry(d.id); }
+    else toast('No country by that name.');
   });
 }
-function animateStrike(fromId, toId, count, color) {
-  if (document.body.classList.contains('no-anim')) { Sound.boom(); return; }
-  const fx = $('#fx');
-  const a = centroid(fromId), b = centroid(toId);
-  const n = Math.min(Math.max(count, 1), 14);
-  for (let i = 0; i < n; i++) {
-    const tx = b[0] + rand(-28, 28), ty = b[1] + rand(-16, 16);
-    const mx = (a[0] + tx) / 2, my = Math.min(a[1], ty) - rand(90, 150);
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', `M${a[0]},${a[1]} Q${mx},${my} ${tx},${ty}`);
-    p.setAttribute('class', 'missile');
-    p.style.stroke = color;
-    fx.appendChild(p);
-    const L = p.getTotalLength();
-    p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
-    p.style.animationDelay = (i * 0.12) + 's';
-    setTimeout(() => {
-      const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', tx); c.setAttribute('cy', ty); c.setAttribute('r', 12);
-      c.setAttribute('class', 'blast');
-      fx.appendChild(c);
-      if (i === 0) Sound.boom();
-      setTimeout(() => p.remove(), 500);
-      setTimeout(() => c.remove(), 1500);
-    }, 1400 + i * 120);
+function zoomGlobe(f) { Globe.zoom = clamp(Globe.zoom * f, 0.8, 8); requestGlobe(); }
+function flyTo(lonlat, dur = 900) {
+  const from = [...Globe.rotate];
+  const to = [-lonlat[0], clamp(-lonlat[1], -85, 85)];
+  let dLon = ((to[0] - from[0]) % 360 + 540) % 360 - 180;
+  const t0 = performance.now();
+  Globe.flying = { from, dLon, dLat: to[1] - from[1], t0, dur };
+  requestGlobe();
+}
+function requestGlobe() {
+  if (Globe.raf) return;
+  Globe.raf = requestAnimationFrame(() => {
+    Globe.raf = 0;
+    renderGlobe();
+    if (Globe.flying || Globe.missiles.length || Globe.blasts.length) requestGlobe();
+  });
+}
+function visible(lonlat) {
+  return d3.geoDistance(lonlat, [-Globe.rotate[0], -Globe.rotate[1]]) < Math.PI / 2 - 0.02;
+}
+function renderGlobe() {
+  if (!G || !Globe.els[G.side]) return;
+  const now = performance.now();
+  if (Globe.flying) {
+    const f = Globe.flying;
+    let t = clamp((now - f.t0) / f.dur, 0, 1);
+    const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    Globe.rotate = [f.from[0] + f.dLon * e, f.from[1] + f.dLat * e];
+    if (t >= 1) Globe.flying = null;
   }
+  const R0 = Math.min(Globe.w, Globe.h) / 2 * 0.92;
+  const scale = R0 * Globe.zoom;
+  Globe.proj = d3.geoOrthographic().translate([Globe.w / 2, Globe.h / 2]).scale(scale).rotate(Globe.rotate).clipAngle(90).precision(0.6);
+  const path = Globe.path = d3.geoPath(Globe.proj);
+  const svg = $('#map');
+  const atmo = $('.atmo', svg);
+  atmo.setAttribute('cx', Globe.w / 2); atmo.setAttribute('cy', Globe.h / 2); atmo.setAttribute('r', scale * 1.12);
+  $('.sphere', svg).setAttribute('d', path({ type: 'Sphere' }));
+  $('.graticule', svg).setAttribute('d', path(graticule) || '');
+  const labels = [];
+  const showAll = settings.labels;
+  for (const d of COUNTRIES) {
+    const el = Globe.els[d.id];
+    const dstr = path(d.feature) || '';
+    el.path.setAttribute('d', dstr);
+    if (el.dot) {
+      const on = visible(el.center);
+      el.dot.style.display = on ? '' : 'none';
+      if (on) { const p = Globe.proj(el.center); el.dot.setAttribute('cx', p[0]); el.dot.setAttribute('cy', p[1]); el.dot.setAttribute('r', clamp(2 + Globe.zoom * 0.6, 2.5, 6)); }
+    }
+    if (!showAll || !dstr) continue;
+    const big = d.id === G.side || d.id === G.rivalId;
+    const a = path.area(d.feature);
+    if (big || a > 900 / Math.max(1, Globe.zoom * 0.5)) {
+      const ll = big ? geoCenter(d.id) : el.center;
+      if (!visible(ll)) continue;
+      const p = Globe.proj(ll);
+      labels.push(`<text x="${p[0].toFixed(1)}" y="${(p[1] + 3).toFixed(1)}" class="${big ? 'big' : ''}">${esc(d.name)}</text>`);
+    }
+  }
+  $('#labels').innerHTML = labels.join('');
+  // Missiles & blasts
+  let fx = '';
+  Globe.missiles = Globe.missiles.filter(m => {
+    const t = (now - m.start) / m.dur;
+    if (t < 0) return true;
+    if (t >= 1) {
+      Globe.blasts.push({ c: m.b, start: now });
+      if (m.i === 0) Sound.boom();
+      return false;
+    }
+    const interp = d3.geoInterpolate(m.a, m.b);
+    const pts = [];
+    for (let k = 0; k <= 24; k++) pts.push(interp((k / 24) * t));
+    const line = path({ type: 'LineString', coordinates: pts });
+    if (line) fx += `<path class="missile" d="${line}" style="stroke:${m.color}"/>`;
+    const head = pts[pts.length - 1];
+    if (visible(head)) { const p = Globe.proj(head); fx += `<circle class="m-head" cx="${p[0]}" cy="${p[1]}" r="2.5"/>`; }
+    return true;
+  });
+  Globe.blasts = Globe.blasts.filter(b => {
+    const age = (now - b.start) / 1500;
+    if (age >= 1) return false;
+    if (visible(b.c)) {
+      const p = Globe.proj(b.c);
+      const col = age < .25 ? '#fff7ad' : age < .55 ? '#fb923c' : '#7f1d1d';
+      fx += `<circle cx="${p[0]}" cy="${p[1]}" r="${(3 + 22 * age) * Math.sqrt(Globe.zoom)}" fill="${col}" opacity="${1 - age}"/>`;
+    }
+    return true;
+  });
+  $('#fx').innerHTML = fx;
+}
+function updateMap() {
+  if (!Globe.built || !G) return;
+  for (const d of COUNTRIES) {
+    const el = Globe.els[d.id]; if (!el) continue;
+    const c = C(d.id);
+    const cls = 'country ' + classOf(c) + (d.id === selectedCountry ? ' selected' : '');
+    el.path.setAttribute('class', cls);
+    el.path.firstChild.textContent = `${c.name}: ${statusOf(c)}`;
+    if (el.dot) { el.dot.setAttribute('class', cls + ' dot'); el.dot.firstChild.textContent = el.path.firstChild.textContent; }
+  }
+}
+function animateStrike(fromId, toId, count, color) {
+  const a = geoCenter(fromId), b = geoCenter(toId);
+  flyTo(d3.geoInterpolate(a, b)(0.5), 700);
+  if (document.body.classList.contains('no-anim')) { Sound.boom(); return; }
+  const n = Math.min(Math.max(count, 1), 14);
+  const now = performance.now();
+  for (let i = 0; i < n; i++) {
+    Globe.missiles.push({ a, b: [b[0] + rand(-7, 7), b[1] + rand(-4, 4)], start: now + 700 + i * 120, dur: 1500, color, i });
+  }
+  requestGlobe();
 }
 function flashScreen() {
   if (document.body.classList.contains('no-anim')) return;
@@ -485,6 +643,7 @@ function invadeChance(c) {
 function relBar(rel) { return `<div class="rel-bar"><i style="left:calc(${(rel + 100) / 2}% - 2px)"></i></div>`; }
 
 function openCountry(id) {
+  if (selectedCountry !== id && Globe.built) flyTo(geoCenter(id), 700);
   selectedCountry = id;
   updateMap();
   const c = C(id);
@@ -729,7 +888,12 @@ function openDiplomacy() {
       <div class="stat"><small>World tension</small><b>${Math.round(G.tension)}/100</b></div>
     </div>
     <p class="note">Click a country to trade, send aid, ally or invade. ${R().short} will try to pull countries into its bloc every week.</p>
+    <input id="diplo-filter" class="search" placeholder="Filter countries…" autocomplete="off">
     <table class="data"><thead><tr><th>Country</th><th>Status</th><th class="num">Relations</th><th class="num">Trade/wk</th></tr></thead><tbody>${rows}</tbody></table>`);
+  $('#diplo-filter').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    $$('#modal-body tbody tr').forEach(tr => (tr.style.display = tr.cells[0].textContent.toLowerCase().includes(q) ? '' : 'none'));
+  });
 }
 
 function openEconomy(tab = 'income') {
@@ -954,7 +1118,8 @@ function endTurn() {
   const hard = G.mode === 'hard';
   const targets = Object.values(G.countries).filter(c => c.lean !== undefined && !c.owner);
   for (let i = 0; i < (hard ? randi(2, 3) : randi(1, 2)); i++) {
-    const c = pick(targets);
+    const rich = targets.filter(x => x.wealth >= 3);
+    const c = pick(chance(0.7) && rich.length ? rich : targets);
     const before = c.trade;
     changeRel(c, c.ally ? -randi(1, 3) : -randi(hard ? 4 : 2, hard ? 9 : 7));
     let cancelled = false;
@@ -1086,7 +1251,7 @@ function buildReport(events, income) {
         post(`${nm(e.c)} today. ${p.short}, explain yourselves.`);
         react(someone(bloc), `"This act of aggression in ${nm(e.c)} will not be forgotten."`);
         react(someone(allies), `"We urge restraint, but we stand with ${p.short}."`);
-        react(e.c === 'russia' ? 'india' : someone(others.filter(c => c.id !== e.c)), `"We condemn the invasion of ${nm(e.c)} in the strongest terms."`);
+        react(e.c === 'c643' ? 'c356' : someone(others.filter(c => c.id !== e.c)), `"We condemn the invasion of ${nm(e.c)} in the strongest terms."`);
         break;
       case 'liberate':
         news.push(`${nm(e.c).toUpperCase()} FREED FROM ${r.adj.toUpperCase()} OCCUPATION`);
@@ -1319,7 +1484,7 @@ function showGameOver(outcome) {
 let tutStep = -1;
 function tutorialSteps() {
   return [
-    ['#map', 'This is the world map. Click any country to trade, send aid, form an alliance or invade it. Click your own country to see your stats.'],
+    ['#map', 'This is the globe, with every nation on Earth. Drag to spin it, scroll or use + and − to zoom, and use the search box to find small countries. Click any country to trade, send aid, form an alliance or invade it. Click your own country to see your stats.'],
     ['#hud-nukes', `You start with 35 nuclear weapons. Next to them are your money and how intact your country is. Earn money by trading, invading and diplomacy.`],
     ['#defcon', `This is the DEFCON meter. We start at DEFCON 5 (peace). Invasions, new silos and threats raise tension. At DEFCON 1, ${R().short} may launch at us!`],
     ['#phone', `The red phone is the hotline to ${R().capital}. When it rings, answer it! You can also call to de-escalate, warn them, or propose an arms treaty.`],
@@ -1357,8 +1522,8 @@ function tutNext() {
 // =====================================================================
 function startGame(side) {
   newGame(pendingMode, side);
-  buildMap();
   show('game');
+  buildMap();
   log(`Week 1. ${P().name} at DEFCON 5. Good luck, Commander.`);
   refresh();
   setTimeout(startCatIntro, 400);
@@ -1390,6 +1555,10 @@ const actions = {
   side: b => startGame(b.dataset.side),
 
   'close-modal': closeModal,
+  'zoom-in': () => zoomGlobe(1.3),
+  'zoom-out': () => zoomGlobe(1 / 1.3),
+  'globe-home': () => { Globe.zoom = 1; flyTo(geoCenter(G.side)); },
+  'globe-rival': () => flyTo(geoCenter(G.rivalId)),
   cabinet: openCabinet,
   research: openResearch,
   diplomacy: openDiplomacy,
