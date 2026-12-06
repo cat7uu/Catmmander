@@ -210,6 +210,51 @@ body:not(.no-anim) #phone.ringing svg { animation: shake .4s linear infinite; }
 #globe-controls button:hover { border-color: var(--accent); }
 #legend .hint { margin-left: auto; font-style: italic; }
 
+#map .site { stroke-width: 1.2; cursor: pointer; }
+body:not(.no-anim) #map .site.fresh { animation: site-pulse 1.2s ease-in-out infinite; }
+@keyframes site-pulse { 50% { stroke: #fff; stroke-width: 3; } }
+#site-legend {
+  position: absolute; left: 1rem; bottom: 2.6rem; background: rgba(11,18,16,.88); border: 1px solid var(--line);
+  border-radius: 8px; padding: .35rem .6rem; font-size: .75rem; pointer-events: none; max-width: 210px;
+}
+#site-legend h4 { margin: 0 0 .2rem; font-size: .75rem; color: var(--muted); }
+#site-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+#site-legend li { display: flex; align-items: center; gap: .35rem; }
+#site-legend li b { margin-left: auto; padding-left: .5rem; }
+#site-legend i { width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid #0b1210; flex: none; }
+
+/* ---------- Social feed ---------- */
+.tw-wrap { display: flex; gap: .8rem; align-items: flex-start; background: #000; border-radius: 12px; padding: .5rem; }
+.tw-feed { flex: 1; min-width: 0; border: 1px solid #2f3336; border-radius: 10px; overflow: hidden; }
+.tw-tabs { display: flex; border-bottom: 1px solid #2f3336; }
+.tw-tabs span { flex: 1; text-align: center; padding: .7rem; color: #71767b; font-weight: 600; font-size: .9rem; }
+.tw-tabs span.on { color: #e7e9ea; box-shadow: inset 0 -4px 0 #1d9bf0; }
+.tw { display: flex; gap: .7rem; padding: .75rem .9rem; border-bottom: 1px solid #2f3336; color: #e7e9ea; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.tw:last-child { border-bottom: none; }
+.tw:hover { background: #080808; }
+.tw-av { width: 2.6rem; height: 2.6rem; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.3rem; }
+.tw-main { flex: 1; min-width: 0; }
+.tw-head { display: flex; align-items: center; gap: .25rem; font-size: .92rem; white-space: nowrap; }
+.tw-head b { overflow: hidden; text-overflow: ellipsis; }
+.tw-head span { color: #71767b; overflow: hidden; text-overflow: ellipsis; }
+.tw-head .tw-more { margin-left: auto; }
+.tw-check { width: 1.05rem; height: 1.05rem; flex: none; }
+.tw-text { font-size: .95rem; line-height: 1.35; margin: .15rem 0 .4rem; overflow-wrap: anywhere; }
+.tw-link { color: #1d9bf0; }
+.tw-img { position: relative; height: 170px; border-radius: 14px; border: 1px solid #2f3336; margin-bottom: .45rem; display: grid; place-items: center; overflow: hidden; }
+.tw-emoji { font-size: 4rem; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+.tw-cap { position: absolute; left: .5rem; bottom: .5rem; background: rgba(0,0,0,.7); color: #fff; font-size: .75rem; padding: .15rem .45rem; border-radius: 4px; }
+.tw-actions { display: flex; justify-content: space-between; color: #71767b; font-size: .8rem; max-width: 420px; }
+.tw-actions span { display: flex; align-items: center; gap: .3rem; }
+.tw-actions svg { width: 1.1rem; height: 1.1rem; }
+.tw-actions .a-reply:hover { color: #1d9bf0; } .tw-actions .a-repost:hover { color: #00ba7c; } .tw-actions .a-like:hover { color: #f91880; }
+.tw-trends { width: 190px; flex: none; background: #16181c; border-radius: 12px; padding: .6rem .8rem; color: #e7e9ea; }
+.tw-trends h4 { margin: 0 0 .4rem; font-family: inherit; letter-spacing: 0; font-size: 1rem; }
+.tw-trend { padding: .35rem 0; display: flex; flex-direction: column; }
+.tw-trend small { color: #71767b; font-size: .72rem; }
+.tw-trend b { font-size: .9rem; }
+@media (max-width: 700px) { .tw-trends { display: none; } }
+
 /* ---------- Modal ---------- */
 #modal {
   position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 40;
@@ -312,6 +357,7 @@ body.no-anim *, body.no-anim *::before { transition: none !important; }
   #sidebar { width: auto; flex-direction: row; padding: 0 .5rem .5rem; }
   #phone, #cabinet { flex: 1; }
   #log-box { display: none; }
+  #site-legend { display: none; }
   #map { min-height: 55vh; }
   .search { width: 170px; }
   #defcon .lvl { width: 2rem; font-size: .7rem; }

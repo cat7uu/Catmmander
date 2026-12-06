@@ -196,16 +196,17 @@ const COUNTRIES = WORLD_FEATURES.map(f => {
 COUNTRIES.sort((a, b) => a.name.localeCompare(b.name));
 
 const BUILDS = [
-  { key: 'silo', name: 'Missile Silo', icon: '🚀', cost: 40, upkeep: 3, desc: '+5 launch capacity per turn and +5% strike damage.' },
-  { key: 'factory', name: 'Factory', icon: '🏭', cost: 30, desc: '+$8B income per week and +3 military strength.' },
+  { key: 'silo', color: '#fb923c', name: 'Missile Silo', icon: '🚀', cost: 40, upkeep: 3, desc: '+5 launch capacity per turn and +5% strike damage.' },
+  { key: 'factory', color: '#facc15', name: 'Factory', icon: '🏭', cost: 30, desc: '+$8B income per week and +3 military strength.' },
   { key: 'missile', name: 'Nuclear Missile', icon: '☢️', cost: 12, desc: '+1 nuclear weapon. Needs at least one factory.', multi: true },
-  { key: 'lab', name: 'Research Lab', icon: '🔬', cost: 35, desc: '+5 research points per week.' },
-  { key: 'airbase', name: 'Air Base', icon: '✈️', cost: 35, upkeep: 3, desc: '+8 military strength for invasions.' },
-  { key: 'plant', name: 'Nuclear Power Plant', icon: '⚡', cost: 50, req: 'nuclear_energy', desc: '+$12B income and +2 research points per week.' },
-  { key: 'radar', name: 'Radar Station', icon: '📡', cost: 30, upkeep: 1, req: 'radar', max: 4, desc: '-5% nuclear damage taken each. Reveals enemy launch preparations.' },
-  { key: 'defense', name: 'Missile Defense Battery', icon: '🛡️', cost: 55, upkeep: 2, req: 'interceptors', max: 8, desc: 'Shoots down 8% of incoming missiles each (max 60%).' },
-  { key: 'shelter', name: 'Fallout Shelters', icon: '🏠', cost: 25, req: 'civil', max: 5, desc: '-6% nuclear damage taken each.' },
-  { key: 'subbase', name: 'Submarine Base', icon: '🌊', cost: 70, upkeep: 4, req: 'subs', desc: '+3 free nukes, +5 launch capacity, +10% strike damage. Hides 6 nukes from enemy strikes.' },
+  { key: 'lab', color: '#c084fc', name: 'Research Lab', icon: '🔬', cost: 35, desc: '+5 research points per week.' },
+  { key: 'airbase', color: '#ffffff', name: 'Air Base', icon: '✈️', cost: 35, upkeep: 3, desc: '+8 military strength for invasions.' },
+  { key: 'plant', color: '#a3e635', name: 'Nuclear Power Plant', icon: '⚡', cost: 50, req: 'nuclear_energy', desc: '+$12B income and +2 research points per week.' },
+  { key: 'radar', color: '#22d3ee', name: 'Radar Station', icon: '📡', cost: 30, upkeep: 1, req: 'radar', max: 4, desc: '-5% nuclear damage taken each. Reveals enemy launch preparations.' },
+  { key: 'defense', color: '#4ade80', name: 'Missile Defense Battery', icon: '🛡️', cost: 55, upkeep: 2, req: 'interceptors', max: 8, desc: 'Shoots down 8% of incoming missiles each (max 60%).' },
+  { key: 'shelter', color: '#a16207', name: 'Fallout Shelters', icon: '🏠', cost: 25, req: 'civil', max: 5, desc: '-6% nuclear damage taken each.' },
+  { key: 'agency', color: '#2dd4bf', name: 'Intelligence Agency', icon: '🕵️', cost: 45, upkeep: 2, max: 3, desc: '+1 intelligence operation per week (see Intelligence in the file cabinet).' },
+  { key: 'subbase', color: '#111827', name: 'Submarine Base', icon: '🌊', cost: 70, upkeep: 4, req: 'subs', desc: '+3 free nukes, +5 launch capacity, +10% strike damage. Hides 6 nukes from enemy strikes.' },
 ];
 
 const TECHS = [
@@ -220,8 +221,36 @@ const TECHS = [
   { key: 'mirv', name: 'MIRV Warheads', cost: 35, req: 'subs', desc: 'Each nuke does 60% more damage.' },
 ];
 
-const HANDLES = ['@NightOwlNews', '@MapNerd99', '@CoffeeAndCrisis', '@grandpa_joe_77', '@PeaceNowPlz', '@TacticalTaco',
-  '@CatFactsDaily', '@BunkerBuilder', '@StockWatcherX', '@JustAStudent21', '@WorldWatchBlog', '@MemeLordOfWar', '@LocalWeatherGal', '@HistoryBuffHank'];
+const POSTERS = [
+  { n: 'Night Owl News', h: 'NightOwlNews', av: '🦉', bg: '#4338ca', v: true },
+  { n: 'Map Nerd', h: 'MapNerd99', av: '🗺️', bg: '#0f766e' },
+  { n: 'Coffee & Crisis', h: 'CoffeeAndCrisis', av: '☕', bg: '#78350f' },
+  { n: 'Grandpa Joe', h: 'grandpa_joe_77', av: '👴', bg: '#57534e' },
+  { n: 'Peace Now', h: 'PeaceNowPlz', av: '☮️', bg: '#0369a1' },
+  { n: 'Tactical Taco', h: 'TacticalTaco', av: '🌮', bg: '#b45309' },
+  { n: 'Cat Facts Daily', h: 'CatFactsDaily', av: '🐱', bg: '#c2410c', v: true },
+  { n: 'Bunker Builder', h: 'BunkerBuilder', av: '🧱', bg: '#3f3f46' },
+  { n: 'Stock Watcher', h: 'StockWatcherX', av: '📈', bg: '#15803d', v: true },
+  { n: 'just a student', h: 'JustAStudent21', av: '🎒', bg: '#9d174d' },
+  { n: 'World Watch', h: 'WorldWatchBlog', av: '🌍', bg: '#1d4ed8', v: true },
+  { n: 'Meme Lord of War', h: 'MemeLordOfWar', av: '🤡', bg: '#7c3aed' },
+  { n: 'Local Weather Gal', h: 'LocalWeatherGal', av: '⛅', bg: '#0891b2' },
+  { n: 'History Buff Hank', h: 'HistoryBuffHank', av: '📜', bg: '#854d0e' },
+];
+const POST_IMAGES = {
+  tanks: ['🪖', 'linear-gradient(135deg,#3f4a2a,#6b7a3a)', 'Footage: armored columns crossing the border'],
+  nuke: ['☢️', 'radial-gradient(circle at 50% 70%,#fff7ad,#fb923c 25%,#7f1d1d 60%,#1c0a0a)', 'The view from 40 miles away'],
+  peace: ['🕊️', 'linear-gradient(135deg,#0ea5e9,#e0f2fe)', 'Huge crowds downtown today'],
+  parade: ['🚀', 'linear-gradient(135deg,#7f1d1d,#44403c)', 'Missile trucks rolling past the reviewing stand'],
+  cat: ['🐱', 'linear-gradient(135deg,#fdba74,#fde68a)', '▶ 0:42 · 18M views'],
+  silo: ['🛰️', 'linear-gradient(135deg,#27272a,#71717a)', 'Satellite image: new construction site'],
+  shop: ['🛒', 'linear-gradient(135deg,#e5e7eb,#9ca3af)', 'Empty shelves at my local store'],
+  handshake: ['🤝', 'linear-gradient(135deg,#1e3a8a,#0f766e)', 'Leaders shake hands after signing'],
+  party: ['🎉', 'linear-gradient(135deg,#a21caf,#f59e0b)', 'Celebrations in the capital'],
+  stocks: ['📈', 'linear-gradient(135deg,#052e16,#16a34a)', 'Markets this morning'],
+  spy: ['🕵️', 'linear-gradient(135deg,#111827,#374151)', 'Leaked documents'],
+};
+const tag = s => '#' + String(s).replace(/[^A-Za-z0-9]/g, '');
 
 // =====================================================================
 //  GAME STATE
@@ -239,7 +268,7 @@ function newGame(mode, side) {
     mode, side, rivalId: side === 'usa' ? 'china' : 'usa',
     money: hard ? 120 : 200,
     nukes: 35, integrity: 100, casualties: 0,
-    b: { silo: 3, factory: 2, lab: 1, airbase: 1, plant: 0, radar: 0, defense: 0, shelter: 0, subbase: 0 },
+    b: { silo: 3, factory: 2, lab: 1, airbase: 1, plant: 0, radar: 0, defense: 0, shelter: 0, subbase: 0, agency: 0 },
     research: { done: [], active: null, progress: 0 },
     rival: { nukes: hard ? 45 : 35, integrity: 100, defense: 0.05, shelter: 0, preparing: false },
     tension: 10, defcon: 5,
@@ -254,6 +283,7 @@ function newGame(mode, side) {
     cool: { deesc: 0, warn: 0, treaty: 0, cyber: 0 },
     launchedThisTurn: 0, invadedThisTurn: false, pendingRetaliation: false,
     lastIncome: 0, over: false,
+    sites: [], opsUsed: 0,
   };
   for (const d of COUNTRIES) {
     const c = { ...d, owner: null, ally: false, trade: false, relation: 0, aidThisTurn: false };
@@ -265,6 +295,38 @@ function newGame(mode, side) {
     }
     G.countries[d.id] = c;
   }
+  for (const [k, n] of Object.entries(G.b)) for (let i = 0; i < n; i++) addSite(k);
+}
+
+// ---------- Building sites shown on the globe ----------
+const SITE_BOUNDS = { usa: [-123, -70, 27, 48], china: [80, 124, 22, 46] };
+const PORTS = {
+  usa: [[-122.4, 37.8], [-117.2, 32.7], [-122.6, 47.6], [-81.5, 30.8], [-76.3, 36.9], [-72.1, 41.4], [-89.1, 30.4], [-158, 21.4]],
+  china: [[121.5, 31.2], [120.3, 36.1], [109.5, 18.3], [113.3, 22.1], [118.1, 24.5], [121.6, 38.9], [119.3, 26.1], [110.4, 21.2]],
+};
+function addSite(key) {
+  if (!BUILDS.find(b => b.key === key && b.color)) return;
+  let pt = null;
+  if (key === 'subbase') {
+    const used = G.sites.filter(s => s.key === 'subbase').length;
+    const base = PORTS[G.side][used % PORTS[G.side].length];
+    pt = [base[0] + rand(-.4, .4), base[1] + rand(-.3, .3)];
+  } else {
+    const [x0, x1, y0, y1] = SITE_BOUNDS[G.side];
+    const feat = C(G.side).feature;
+    for (let tries = 0; tries < 400 && !pt; tries++) {
+      const q = [rand(x0, x1), rand(y0, y1)];
+      if (!d3.geoContains(feat, q)) continue;
+      if (tries < 300 && G.sites.some(s => d3.geoDistance(s.ll, q) < 0.025)) continue;
+      pt = q;
+    }
+    if (!pt) pt = geoCenter(G.side);
+  }
+  G.sites.push({ key, ll: pt, born: G.turn });
+}
+function removeSite(key) {
+  const i = G.sites.map(s => s.key).lastIndexOf(key);
+  if (i >= 0) G.sites.splice(i, 1);
 }
 
 // =====================================================================
@@ -417,7 +479,7 @@ function buildMap() {
   <circle class="atmo" fill="url(#atmo-grad)"/>
   <path class="sphere" fill="url(#ocean-grad)"/>
   <path class="graticule"/>
-  <g id="countries"></g><g id="dots"></g><g id="labels"></g><g id="fx"></g>`;
+  <g id="countries"></g><g id="dots"></g><g id="labels"></g><g id="sites"></g><g id="fx"></g>`;
   const g = $('#countries'), dots = $('#dots');
   Globe.els = {};
   for (const d of COUNTRIES) {
@@ -441,6 +503,7 @@ function buildMap() {
     Sound.click(); openCountry(el.dataset.id);
   };
   g.onclick = onClick; dots.onclick = onClick;
+  $('#sites').onclick = () => { if (!Globe.dragged) { Sound.click(); openCountry(G.side); } };
   if (!Globe.built) setupGlobeInput();
   Globe.built = true;
   const c = geoCenter(G.side);
@@ -551,6 +614,17 @@ function renderGlobe() {
     }
   }
   $('#labels').innerHTML = labels.join('');
+  // Building sites
+  const sr = clamp(3 + Globe.zoom * 0.9, 3.5, 8);
+  let sites = '';
+  for (const st of G.sites) {
+    if (!visible(st.ll)) continue;
+    const bd = BUILDS.find(b => b.key === st.key);
+    const q = Globe.proj(st.ll);
+    const fresh = st.born === G.turn ? ' fresh' : '';
+    sites += `<circle class="site${fresh}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${sr}" fill="${bd.color}" stroke="${st.key === 'subbase' ? '#fff' : '#0b1210'}"><title>${esc(bd.name)}</title></circle>`;
+  }
+  $('#sites').innerHTML = sites;
   // Missiles & blasts
   let fx = '';
   Globe.missiles = Globe.missiles.filter(m => {
@@ -622,6 +696,9 @@ function updateHUD() {
   $('#hud-date').textContent = `Week ${G.turn}/${G.maxTurns} · ${fmtDate(G.date)}`;
   const r = G.research;
   $('#hud-research').textContent = r.active ? `(${Math.floor(r.progress)}/${TECHS.find(t => t.key === r.active).cost})` : '(idle)';
+  const counts = BUILDS.filter(b => b.color && G.b[b.key] > 0)
+    .map(b => `<li><i style="background:${b.color}${b.key === 'subbase' ? ';border-color:#fff' : ''}"></i>${esc(b.name)} <b>${G.b[b.key]}</b></li>`).join('');
+  $('#site-legend').innerHTML = `<h4>Your sites</h4><ul>${counts || '<li>None yet</li>'}</ul>`;
   $('#phone').classList.toggle('ringing', !!G.call);
   $('#phone-badge').classList.toggle('hidden', !G.call);
   updateMap();
@@ -635,6 +712,7 @@ function refresh() { updateHUD(); renderLog(); }
 let selectedCountry = null;
 function invadeChance(c) {
   let def = c.def * (G.mode === 'hard' ? 1.3 : 1);
+  if (c.intelUntil >= G.turn) def *= 0.7;
   if (c.relation <= -40 && !c.owner) def *= 1.5;
   if (c.owner === 'rival') def *= 1.6;
   const m = militaryStrength();
@@ -684,6 +762,7 @@ function openCountry(id) {
       <div class="actions">
         <button class="btn danger" data-action="launch" ${canLaunch ? '' : 'disabled'}>LAUNCH</button>
         <button class="btn" data-action="phone">Use the red phone instead</button>
+        <button class="btn" data-action="intel" data-id="${id}">🕵️ Intelligence ops</button>
       </div>`, { onClose });
     const s = $('#launch-n');
     if (s) s.addEventListener('input', () => ($('#launch-val').textContent = s.value));
@@ -723,7 +802,7 @@ function openCountry(id) {
     </div>
     <p>Relations with you: <b class="${c.relation >= 0 ? 'pos' : 'neg'}">${Math.round(c.relation)}</b></p>
     ${relBar(c.relation)}
-    <div class="actions">${actions.join('')}</div>
+    <div class="actions">${actions.join('')}${isOcc ? '' : `<button class="btn" data-action="intel" data-id="${id}">🕵️ Intelligence ops</button>`}</div>
     ${hints.length ? `<p class="note">${hints.join(' ')}</p>` : ''}
     <p class="note">Invading earns money but raises world tension and angers other countries. Invading a country in the ${R().short} bloc raises tension a lot more.</p>`,
   { onClose });
@@ -843,7 +922,137 @@ function openCabinet() {
       <button class="drawer" data-action="research"><span class="tab-label">RESEARCH</span><br>🔬<small>Unlock new buildings and weapons</small></button>
       <button class="drawer" data-action="diplomacy"><span class="tab-label">DIPLOMACY</span><br>🤝<small>Relations with every country</small></button>
       <button class="drawer" data-action="open-economy" data-tab="income"><span class="tab-label">ECONOMY</span><br>💰<small>Your income, and the Build tab</small></button>
+      <button class="drawer" data-action="intel"><span class="tab-label">INTELLIGENCE</span><br>🕵️<small>Covert operations to influence countries</small></button>
     </div>`);
+}
+
+// =====================================================================
+//  INTELLIGENCE OPERATIONS
+// =====================================================================
+let intelTarget = null;
+function opsPerTurn() { return 1 + G.b.agency; }
+function exposeMod() { return has('cyber') ? -0.05 : 0; }
+function intelOps(c) {
+  const ops = [];
+  if (c.id === G.rivalId) {
+    ops.push({ key: 'steal', name: 'Steal military secrets', icon: '📂', cost: 25, chance: 0.5, expose: 0.3,
+      desc: '+10 research points to your current project and weakens their missile defense. If exposed, tension +6.' });
+    ops.push({ key: 'unrest', name: 'Stir up unrest', icon: '📢', cost: 20, chance: 0.45, expose: 0.35,
+      desc: `Distracts ${R().short}: they lose a few missiles and tension drops a little. If exposed, tension +8.` });
+    return ops;
+  }
+  if (c.owner === 'rival') {
+    ops.push({ key: 'resist', name: 'Arm the resistance', icon: '✊', cost: 20, chance: 0.4, expose: 0.4,
+      desc: `Help locals throw out ${R().short}. Success frees the country and makes it like you (+30). Tension +6.` });
+    return ops;
+  }
+  if (c.owner === 'player') return ops;
+  ops.push({ key: 'propaganda', name: 'Propaganda campaign', icon: '📻', cost: 8, chance: 1, expose: 0.1,
+    desc: 'Radio, posters and online ads. Relations +6 to +12. If exposed, relations -12 instead.' });
+  ops.push({ key: 'fund', name: 'Fund friendly politicians', icon: '💼', cost: 18, chance: 1, expose: 0.2,
+    desc: 'Relations +15 to +25. If exposed, relations -20 and tension +3.' });
+  ops.push({ key: 'shield', name: 'Counter-intelligence', icon: '🛡️', cost: 10, chance: 1, expose: 0,
+    desc: `Protects this country from ${R().short}'s influence for 6 weeks.${c.shield >= G.turn ? ` (Active until week ${c.shield}.)` : ''}` });
+  ops.push({ key: 'spies', name: 'Plant spies in the military', icon: '🕵️', cost: 12, chance: 1, expose: 0.15,
+    desc: `Your invasions of this country are 30% easier for 5 weeks.${c.intelUntil >= G.turn ? ` (Active until week ${c.intelUntil}.)` : ''} If exposed, relations -10.` });
+  if (!c.ally) {
+    const ch = clamp(0.25 + (c.relation + 100) / 400 - c.def / 300, 0.1, 0.6);
+    ops.push({ key: 'coup', name: 'Stage a coup', icon: '🎖️', cost: 40, chance: ch, expose: 1,
+      desc: 'Replace the government with one that becomes your ally. Everyone will know. Failure: relations -40, tension +8.' });
+  }
+  return ops;
+}
+function openIntel(id) {
+  if (id) intelTarget = id;
+  if (!intelTarget || intelTarget === G.side || !C(intelTarget)) intelTarget = null;
+  const c = intelTarget ? C(intelTarget) : null;
+  const left = opsPerTurn() - G.opsUsed;
+  let body = `<p>Agents available this week: <b>${left} / ${opsPerTurn()}</b>. Build Intelligence Agencies for more.${has('cyber') ? ' Cyber Warfare makes your agents harder to catch.' : ''}</p>
+    <input id="intel-target" class="search" list="country-list" placeholder="🎯 Choose a target country…" autocomplete="off" value="${c ? esc(c.name) : ''}">`;
+  if (!c) body += '<p class="note">Pick a country to see the operations you can run there. You can also open Intelligence from any country\'s panel on the globe.</p>';
+  else {
+    const ops = intelOps(c);
+    body += `<p><b>${esc(c.name)}</b> · ${esc(statusOf(c))} · relations <b class="${c.relation >= 0 ? 'pos' : 'neg'}">${Math.round(c.relation)}</b></p>`;
+    if (!ops.length) body += '<p class="note">You already control this country. No operations needed.</p>';
+    body += '<div class="cards">' + ops.map(o => {
+      const ch = Math.round(o.chance * 100), ex = Math.round(clamp(o.expose + exposeMod(), 0, 1) * 100);
+      const ok = left > 0 && G.money >= o.cost;
+      return `<div class="card"><div class="icon">${o.icon}</div><h4>${esc(o.name)}</h4>
+        <div class="meta">${money(o.cost)} · success ${ch}%${o.expose < 1 ? ` · risk of exposure ${ex}%` : ''}</div>
+        <div class="desc">${esc(o.desc)}</div>
+        <div class="btns"><button class="btn primary" data-action="run-op" data-key="${o.key}" ${ok ? '' : 'disabled'}>Launch operation</button></div></div>`;
+    }).join('') + '</div>';
+  }
+  openModal('🕵️ Intelligence Operations', body);
+  $('#intel-target').addEventListener('change', e => {
+    const d = COUNTRIES.find(x => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
+    if (!d || d.id === G.side) { toast(d ? 'You cannot spy on yourself.' : 'No country by that name.'); return; }
+    openIntel(d.id);
+  });
+}
+function runOp(key) {
+  const c = C(intelTarget);
+  const o = intelOps(c).find(x => x.key === key);
+  if (!o || G.money < o.cost || G.opsUsed >= opsPerTurn()) return;
+  G.money -= o.cost; G.opsUsed++;
+  const ok = chance(o.chance);
+  const exposed = key !== 'shield' && (o.expose >= 1 || chance(clamp(o.expose + exposeMod(), 0, 1)));
+  let msg = '';
+  switch (key) {
+    case 'propaganda':
+      if (exposed) { changeRel(c, -12); msg = `Your propaganda in ${c.name} was exposed. Relations -12.`; }
+      else { const n = randi(6, 12); changeRel(c, n); msg = `Propaganda worked in ${c.name}. Relations +${n}.`; }
+      break;
+    case 'fund':
+      if (exposed) { changeRel(c, -20); addTension(3); msg = `Scandal! Your payments to politicians in ${c.name} were exposed.`; }
+      else { const n = randi(15, 25); changeRel(c, n); msg = `Friendly politicians in ${c.name} are rising. Relations +${n}.`; }
+      break;
+    case 'shield':
+      c.shield = G.turn + 6; msg = `${c.name} is protected from ${R().short}'s influence until week ${c.shield}.`;
+      break;
+    case 'spies':
+      c.intelUntil = G.turn + 5;
+      if (exposed) { changeRel(c, -10); msg = `Spies are in place in ${c.name}, but one was caught. Relations -10.`; }
+      else msg = `Spies are in place in ${c.name}. Invasions there are easier until week ${c.intelUntil}.`;
+      break;
+    case 'coup': {
+      const bloc = c.relation <= -40;
+      if (ok) {
+        c.relation = 70; c.ally = true; c.trade = true; addTension(bloc ? 10 : 4); worldRel(-2, c.id);
+        timeline(`Coup in ${c.name}: new government allies with ${P().short}.`);
+        msg = `The coup in ${c.name} succeeded! It is now your ally.`;
+      } else {
+        changeRel(c, -40); addTension(8); worldRel(-4, c.id);
+        timeline(`Failed coup attempt in ${c.name}.`);
+        msg = `The coup in ${c.name} failed and everyone knows you were behind it.`;
+      }
+      break;
+    }
+    case 'resist':
+      if (ok) { c.owner = null; c.relation = Math.max(30, c.relation + 30); addTension(6); timeline(`Resistance freed ${c.name} from ${R().short}.`); msg = `The resistance drove ${R().short} out of ${c.name}!`; }
+      else { addTension(3); msg = `The uprising in ${c.name} was crushed.`; }
+      break;
+    case 'steal':
+      if (ok) {
+        if (G.research.active) G.research.progress += 10;
+        G.rival.defense = Math.max(0, G.rival.defense - 0.04);
+        msg = `Your agents stole ${R().adj} military secrets!`;
+      } else msg = 'The operation found nothing useful.';
+      if (exposed) { addTension(6); msg += ' But they were caught.'; }
+      break;
+    case 'unrest':
+      if (ok) { G.rival.nukes = Math.max(0, G.rival.nukes - randi(1, 3)); addTension(-3); msg = `Protests are distracting ${R().short}'s government.`; }
+      else msg = 'The unrest fizzled out.';
+      if (exposed) { addTension(8); msg += ' And they know it was you.'; }
+      break;
+  }
+  G.events.push({ type: 'intel', op: key, name: o.name, c: c.id, ok, exposed, msg });
+  syncDefcon();
+  log(msg);
+  toast(msg);
+  if ((ok && !exposed) || key === 'shield') Sound.good(); else Sound.bad();
+  refresh();
+  openIntel();
 }
 
 function openResearch() {
@@ -939,6 +1148,8 @@ function build(key, n) {
     G.b[key] += n;
     if (key === 'silo') addTension(2);
     if (key === 'subbase') { G.nukes += 3; addTension(4); }
+    for (let i = 0; i < n; i++) addSite(key);
+    if (Globe.built) requestGlobe();
   }
   syncDefcon();
   G.events.push({ type: 'build', key, n });
@@ -1041,7 +1252,7 @@ function answerCall(accept, ignored = false) {
   if (accept) {
     if (call.kind === 'withdraw') { const c = C(call.c); c.owner = null; c.relation = 0; addTension(-12); text = `You withdrew from ${c.name}.`; }
     else if (call.kind === 'trade') { const c = C(call.c); c.trade = false; changeRel(c, -10); addTension(-8); text = `You cancelled trade with ${c.name}.`; }
-    else if (call.kind === 'silo') { G.b.silo = Math.max(0, G.b.silo - 1); addTension(-15); text = 'You dismantled a missile silo.'; }
+    else if (call.kind === 'silo') { G.b.silo = Math.max(0, G.b.silo - 1); removeSite('silo'); addTension(-15); text = 'You dismantled a missile silo.'; }
     else { G.money -= 15; addTension(-18); text = `A summit with ${R().short} eased tensions.`; timeline(text); }
   } else {
     addTension(call.kind === 'summit' ? 3 : ignored ? 8 : 12);
@@ -1116,7 +1327,7 @@ function endTurn() {
 
   // Rival AI: influence, expansion, armament
   const hard = G.mode === 'hard';
-  const targets = Object.values(G.countries).filter(c => c.lean !== undefined && !c.owner);
+  const targets = Object.values(G.countries).filter(c => c.lean !== undefined && !c.owner && !(c.shield >= G.turn));
   for (let i = 0; i < (hard ? randi(2, 3) : randi(1, 2)); i++) {
     const rich = targets.filter(x => x.wealth >= 3);
     const c = pick(chance(0.7) && rich.length ? rich : targets);
@@ -1174,7 +1385,7 @@ function endTurn() {
   }
 
   // Advance time
-  G.launchedThisTurn = 0; G.invadedThisTurn = false;
+  G.launchedThisTurn = 0; G.invadedThisTurn = false; G.opsUsed = 0;
   G.turn++;
   G.date = new Date(G.startDate.getTime() + (G.turn - 1) * 7 * 86400000);
   G.history.push({ defcon: G.defcon, integrity: Math.max(0, G.integrity) });
@@ -1230,13 +1441,18 @@ function checkGameOver() {
 // =====================================================================
 //  TURN REPORT: news, social media, diplomatic reactions
 // =====================================================================
-function likes() { const n = randi(20, 90000); return n > 999 ? (n / 1000).toFixed(1) + 'K' : String(n); }
+function kfmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); }
+function postStats(viral) {
+  const likes = Math.round(Math.pow(10, rand(1.3, viral ? 5.6 : 4.6)));
+  return { likes, reposts: Math.round(likes * rand(0.08, 0.35)), replies: Math.round(likes * rand(0.02, 0.12)), views: Math.round(likes * rand(12, 40)),
+    time: pick(['2m', '9m', '23m', '41m', '1h', '2h', '3h', '5h', '8h', '12h', '19h']) };
+}
 
 function buildReport(events, income) {
   const p = P(), r = R();
   const news = [], posts = [], reactions = [];
   const nm = id => C(id).name;
-  const post = text => posts.push({ who: pick(HANDLES), text });
+  const post = (text, img = null, viral = false) => posts.push({ who: pick(POSTERS), text, img, ...postStats(viral || !!img) });
   const react = (id, text) => reactions.push({ who: nm(id), text });
   const others = Object.values(G.countries).filter(c => c.lean !== undefined && !c.owner);
   const allies = others.filter(c => c.ally);
@@ -1247,20 +1463,20 @@ function buildReport(events, income) {
     switch (e.type) {
       case 'invade_ok':
         news.push(`${p.adj.toUpperCase()} FORCES TAKE CONTROL OF ${nm(e.c).toUpperCase()}`);
-        post(`Woke up and ${p.short} invaded ${nm(e.c)}?? What is happening 😳`);
-        post(`${nm(e.c)} today. ${p.short}, explain yourselves.`);
+        post(`Woke up and ${p.short} invaded ${nm(e.c)}?? What is happening 😳 ${tag(nm(e.c))}`, 'tanks');
+        post(`${nm(e.c)} today. ${p.short}, explain yourselves. #HandsOff${tag(nm(e.c)).slice(1)}`);
         react(someone(bloc), `"This act of aggression in ${nm(e.c)} will not be forgotten."`);
         react(someone(allies), `"We urge restraint, but we stand with ${p.short}."`);
         react(e.c === 'c643' ? 'c356' : someone(others.filter(c => c.id !== e.c)), `"We condemn the invasion of ${nm(e.c)} in the strongest terms."`);
         break;
       case 'liberate':
         news.push(`${nm(e.c).toUpperCase()} FREED FROM ${r.adj.toUpperCase()} OCCUPATION`);
-        post(`Crowds in ${nm(e.c)} are cheering in the streets 🎉`);
+        post(`Crowds in ${nm(e.c)} are cheering in the streets 🎉 #Free${tag(nm(e.c)).slice(1)}`, 'party');
         react(e.c, `"We thank ${p.short}. But we would like to govern ourselves soon."`);
         break;
       case 'invade_fail':
         news.push(`${p.adj} invasion of ${nm(e.c)} collapses`);
-        post(`${p.short} tried to invade ${nm(e.c)} and got sent home. Embarrassing.`);
+        post(`${p.short} tried to invade ${nm(e.c)} and got sent home. Embarrassing. 💀 #EpicFail`);
         react(e.c, `"Our people defended their homeland. ${p.short} should be ashamed."`);
         break;
       case 'release':
@@ -1270,7 +1486,7 @@ function buildReport(events, income) {
         break;
       case 'trade_start':
         news.push(`${p.short} and ${nm(e.c)} sign trade deal`);
-        if (chance(0.5)) post(`Cheaper ${pick(['sneakers', 'phones', 'bananas', 'cat food', 'TVs'])} incoming thanks to the ${nm(e.c)} trade deal 🙌`);
+        if (chance(0.5)) post(`Cheaper ${pick(['sneakers', 'phones', 'bananas', 'cat food', 'TVs'])} incoming thanks to the ${nm(e.c)} trade deal 🙌 #TradeDeal`);
         react(e.c, `"This deal will benefit both of our peoples."`);
         break;
       case 'trade_end':
@@ -1286,7 +1502,7 @@ function buildReport(events, income) {
         break;
       case 'alliance':
         news.push(`${p.short.toUpperCase()} AND ${nm(e.c).toUpperCase()} FORM ALLIANCE`);
-        post(`${p.short} + ${nm(e.c)} alliance just dropped. ${r.short} is NOT going to like this.`);
+        post(`${p.short} + ${nm(e.c)} alliance just dropped. ${r.short} is NOT going to like this. ${tag(p.short)}${tag(nm(e.c)).slice(1)}`, 'handshake');
         react(e.c, `"An unbreakable bond."`);
         react(G.rivalId, `"This alliance is a threat to regional stability."`);
         break;
@@ -1298,7 +1514,7 @@ function buildReport(events, income) {
       case 'build':
         if (['silo', 'subbase'].includes(e.key) || (e.key === 'missile' && e.n >= 5)) {
           news.push(`Satellite photos show new ${p.adj} ${e.key === 'missile' ? 'nuclear warheads' : e.key === 'silo' ? 'missile silos' : 'submarine base'}`);
-          post(`Not gonna lie, all these new ${e.key === 'subbase' ? 'subs' : 'missiles'} are making me nervous`);
+          post(`Not gonna lie, all these new ${e.key === 'subbase' ? 'subs' : 'missiles'} are making me nervous #ArmsRace`, 'silo');
           react(G.rivalId, `"${p.short} is clearly preparing for war."`);
         } else if (e.key === 'plant' || e.key === 'factory') {
           if (chance(0.5)) post(`New ${e.key === 'plant' ? 'power plant' : 'factory'} opened near my town. Jobs! 💪`);
@@ -1312,12 +1528,12 @@ function buildReport(events, income) {
       case 'defcon':
         if (e.to < e.from) {
           news.push(`${p.short.toUpperCase()} RAISES ALERT TO DEFCON ${e.to}`);
-          post(e.to <= 2 ? `DEFCON ${e.to}. I'm hugging my cat and not letting go.` : `DEFCON ${e.to}?? Is this bad? This feels bad.`);
-          post(`Grocery stores are out of canned beans again. Thanks DEFCON ${e.to} 🙄`);
+          post(e.to <= 2 ? `DEFCON ${e.to}. I'm hugging my cat and not letting go. #DEFCON${e.to}` : `DEFCON ${e.to}?? Is this bad? This feels bad. #DEFCON${e.to}`, null, true);
+          post(`Grocery stores are out of canned beans again. Thanks DEFCON ${e.to} 🙄 #PanicBuying`, 'shop');
           react(pick(others).id, `"We call on ${p.short} and ${r.short} to step back from the brink."`);
         } else {
           news.push(`Alert lowered to DEFCON ${e.to} as tensions ease`);
-          post(`DEFCON ${e.to}! Okay I can breathe again 😮‍💨`);
+          post(`DEFCON ${e.to}! Okay I can breathe again 😮‍💨 #DEFCON${e.to}`);
         }
         break;
       case 'rival_influence':
@@ -1328,7 +1544,7 @@ function buildReport(events, income) {
         break;
       case 'rival_invade':
         news.push(`${r.adj.toUpperCase()} TROOPS INVADE ${nm(e.c).toUpperCase()}`);
-        post(`${r.short} just invaded ${nm(e.c)}. Is anyone going to do anything??`);
+        post(`${r.short} just invaded ${nm(e.c)}. Is anyone going to do anything?? #StandWith${tag(nm(e.c)).slice(1)}`, 'tanks');
         react(someone(allies), `"${r.short} must withdraw from ${nm(e.c)} at once."`);
         break;
       case 'rebellion':
@@ -1337,14 +1553,14 @@ function buildReport(events, income) {
         break;
       case 'player_strike':
         news.push(`☢️ ${p.short.toUpperCase()} LAUNCHES NUCLEAR STRIKE ON ${r.name.toUpperCase()}`);
-        post(`This can't be real. This can't be real.`);
+        post(`This can't be real. This can't be real. #WW3`, 'nuke', true);
         post(`If anyone sees this, I love you all. Stay inside.`);
         others.slice(0, 3).forEach(c => react(c.id, `"Horrified. ${p.short} has crossed a line no nation should ever cross."`));
         break;
       case 'rival_strike':
         news.push(`☢️ ${r.short.toUpperCase()} ${e.retaliation ? 'RETALIATES WITH' : 'LAUNCHES'} NUCLEAR ATTACK: ${e.hits} WARHEADS STRIKE ${p.name.toUpperCase()}`);
         news.push(`Estimated ${e.cas} million casualties. ${e.intercepted} missiles intercepted.`);
-        post(`The sky is orange. Where do we go?`);
+        post(`The sky is orange. Where do we go? #WW3`, 'nuke', true);
         post(`Phone lines are down. If you're reading this we're in the basement. 🙏`);
         others.slice(0, 3).forEach(c => react(c.id, `"The world mourns. We beg both sides to stop."`));
         break;
@@ -1353,7 +1569,7 @@ function buildReport(events, income) {
         break;
       case 'deesc':
         news.push(`${p.short} and ${r.short} agree to cool tensions`);
-        post(`Finally, some good news from the hotline.`);
+        post(`Finally, some good news from the hotline. #Diplomacy`);
         react(pick(others).id, `"A welcome step toward peace."`);
         break;
       case 'warn':
@@ -1361,21 +1577,35 @@ function buildReport(events, income) {
         break;
       case 'treaty':
         news.push(e.ok ? `HISTORIC ARMS TREATY SIGNED` : `Arms treaty talks collapse`);
-        if (e.ok) { post(`Fewer nukes in the world. Let's goooo 🕊️`); react(pick(others).id, `"A historic day for humanity."`); }
+        if (e.ok) { post(`Fewer nukes in the world. Let's goooo 🕊️ #ArmsTreaty`, 'handshake'); react(pick(others).id, `"A historic day for humanity."`); }
         break;
       case 'cyber':
         if (e.caught) { news.push(`${p.adj} hackers caught sabotaging ${r.adj} missile systems`); react(G.rivalId, `"A cowardly act of war."`); }
+        break;
+      case 'intel':
+        if (e.op === 'coup') {
+          news.push(e.ok ? `GOVERNMENT OF ${nm(e.c).toUpperCase()} OVERTHROWN; NEW LEADERS PLEDGE LOYALTY TO ${p.short.toUpperCase()}` : `Failed coup in ${nm(e.c)} linked to ${p.adj} agents`);
+          post(e.ok ? `So ${nm(e.c)} just has a new government overnight and it LOVES ${p.short}? Nothing suspicious here 🙃` : `${p.short} tried a coup in ${nm(e.c)}?? In this economy?`, 'spy', true);
+          react(e.c, e.ok ? `"A new era of friendship with ${p.short} begins."` : `"We will never bow to foreign meddling."`);
+        } else if (e.op === 'resist' && e.ok) {
+          news.push(`Resistance fighters drive ${r.adj} troops out of ${nm(e.c)}`);
+          post(`${nm(e.c)} is FREE 🎉 #Free${tag(nm(e.c)).slice(1)}`, 'party');
+        } else if (e.exposed) {
+          news.push(`Leaked documents expose ${p.adj} "${e.name}" operation in ${nm(e.c)}`);
+          post(`Breaking: leaked files show ${p.short} running a secret operation in ${nm(e.c)}. Thread 🧵👇 #Leaked`, 'spy', true);
+          react(e.c, `"We demand an explanation from ${p.short}."`);
+        }
         break;
       case 'call':
         news.push(e.text);
         break;
       case 'random':
         news.push(e.text);
-        if (e.tag === 'cat') post(`This cat is the only diplomat I trust 🐱`);
-        if (e.tag === 'peace') post(`Marching today. No more nukes! ✌️`);
-        if (e.tag === 'stocks') post(`My stocks are up! Peace is profitable 📈`);
+        if (e.tag === 'cat') post(`This cat is the only diplomat I trust 🐱 #CatDiplomacy`, 'cat', true);
+        if (e.tag === 'peace') post(`Marching today. No more nukes! ✌️ #PeaceNow`, 'peace');
+        if (e.tag === 'stocks') post(`My stocks are up! Peace is profitable 📈 #Stocks`, 'stocks');
         if (e.tag === 'alarm') post(`So there was almost a nuclear war because of a glitch?? Cool cool cool.`);
-        if (e.tag === 'parade') post(`${r.short}'s parade looked scary ngl`);
+        if (e.tag === 'parade') post(`${r.short}'s parade looked scary ngl`, 'parade');
         break;
     }
   }
@@ -1385,7 +1615,7 @@ function buildReport(events, income) {
     `My cat has been staring at the wall all day. Does she know something about the DEFCON level?`,
     `Hot take: we should solve world politics with a giant game of fetch.`,
     `Weather's nice today. Hoping it stays that way, in every sense.`,
-    `Me checking the DEFCON level every five minutes like it's a sports score.`,
+    `Me checking the DEFCON level every five minutes like it's a sports score. #DEFCON${G.defcon}`,
     `Gas prices are up again. Classic.`,
     `Watching the news with popcorn and anxiety in equal amounts.`,
   ];
@@ -1397,7 +1627,45 @@ function buildReport(events, income) {
     if (hostile.length) react(pick(hostile).id, `"${p.short} continues to threaten world peace."`);
     if (reactions.length < 2) react(pick(others).id, `"We are watching events closely."`);
   }
-  return { turn: G.turn, date: new Date(G.date), news, posts: posts.slice(0, 7), reactions: reactions.slice(0, 8), income, events };
+  return { turn: G.turn, date: new Date(G.date), defcon: G.defcon, news, posts: posts.slice(0, 7), reactions: reactions.slice(0, 8), income, events };
+}
+
+const ICONS = {
+  reply: '<svg viewBox="0 0 24 24"><path d="M1.75 10c0-4.42 3.58-8 8-8h4.37c4.48 0 8.13 3.64 8.13 8.13 0 2.96-1.6 5.68-4.2 7.11L10 21.47V18H9.75c-4.42 0-8-3.58-8-8z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  repost: '<svg viewBox="0 0 24 24"><path d="M4.5 3.88l4.43 4.14-1.37 1.46L5.5 7.55V16c0 1.1.9 2 2 2H13v2H7.5c-2.21 0-4-1.79-4-4V7.55L1.44 9.48.07 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.21 0 4 1.79 4 4v8.45l2.06-1.93 1.37 1.46-4.43 4.14-4.43-4.14 1.37-1.46 2.06 1.93V8c0-1.1-.9-2-2-2z" fill="currentColor"/></svg>',
+  like: '<svg viewBox="0 0 24 24"><path d="M12 21.6s-9.5-5.3-9.5-12A5.2 5.2 0 0 1 12 6.4a5.2 5.2 0 0 1 9.5 3.2c0 6.7-9.5 12-9.5 12z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  views: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 2.6 7.3 7.3l1.3 1.3L11 6.2V16h2V6.2l2.4 2.4 1.3-1.3L12 2.6zM4 14v5c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-5h-2v5H6v-5H4z" fill="currentColor"/></svg>',
+  verified: '<svg class="tw-check" viewBox="0 0 24 24"><path d="M22.3 12c0-1.4-.8-2.6-2-3.2.4-1.3.1-2.8-.9-3.7-1-1-2.4-1.3-3.7-.9C15.1 3 13.6 2.2 12 2.2S8.9 3 8.3 4.2c-1.3-.4-2.8-.1-3.7.9-1 1-1.3 2.4-.9 3.7C2.5 9.4 1.7 10.6 1.7 12s.8 2.6 2 3.2c-.4 1.3-.1 2.8.9 3.7 1 1 2.4 1.3 3.7.9.6 1.2 1.9 2 3.3 2s2.7-.8 3.3-2c1.3.4 2.8.1 3.7-.9 1-1 1.3-2.4.9-3.7 1.2-.6 2-1.8 2-3.2zm-11.6 4.6L6.8 12.7l1.4-1.4 2.5 2.5 5.2-5.6 1.5 1.3-6.7 7.1z" fill="#1d9bf0"/></svg>',
+};
+function linkify(t) { return esc(t).replace(/(^|\s)([#@][A-Za-z0-9_]+)/g, '$1<span class="tw-link">$2</span>'); }
+function renderFeed(rep) {
+  const tags = {};
+  for (const p of rep.posts) for (const m of p.text.matchAll(/#[A-Za-z0-9]+/g)) tags[m[0]] = (tags[m[0]] || 0) + p.likes;
+  const dk = '#DEFCON' + rep.defcon;
+  tags[dk] = (tags[dk] || 0) + 5000;
+  const trending = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const trend = `<div class="tw-trends"><h4>Trending in ${esc(P().short)}</h4>${trending.map(([t, n], i) =>
+    `<div class="tw-trend"><small>${i + 1} · Trending</small><b>${esc(t)}</b><small>${kfmt(Math.round(n * 3.7))} posts</small></div>`).join('')}</div>`;
+  const posts = rep.posts.map(p => {
+    const im = p.img && POST_IMAGES[p.img];
+    return `<article class="tw">
+      <div class="tw-av" style="background:${p.who.bg}">${p.who.av}</div>
+      <div class="tw-main">
+        <div class="tw-head"><b>${esc(p.who.n)}</b>${p.who.v ? ICONS.verified : ''}<span>@${esc(p.who.h)} · ${p.time}</span><span class="tw-more">···</span></div>
+        <div class="tw-text">${linkify(p.text)}</div>
+        ${im ? `<div class="tw-img" style="background:${im[1]}"><span class="tw-emoji">${im[0]}</span><span class="tw-cap">${esc(im[2])}</span></div>` : ''}
+        <div class="tw-actions">
+          <span class="a-reply">${ICONS.reply}${kfmt(p.replies)}</span>
+          <span class="a-repost">${ICONS.repost}${kfmt(p.reposts)}</span>
+          <span class="a-like">${ICONS.like}${kfmt(p.likes)}</span>
+          <span class="a-views">${ICONS.views}${kfmt(p.views)}</span>
+          <span class="a-share">${ICONS.share}</span>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  return `<div class="tw-wrap"><div class="tw-feed"><div class="tw-tabs"><span class="on">For you</span><span>Following</span></div>${posts}</div>${trend}</div>`;
 }
 
 function openReport(rep, tab = 'news') {
@@ -1407,7 +1675,7 @@ function openReport(rep, tab = 'news') {
     .map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-action="report-tab" data-tab="${k}">${l}</button>`).join('');
   let body = '';
   if (tab === 'news') body = rep.news.map(n => `<div class="headline">${esc(n)}</div>`).join('');
-  if (tab === 'social') body = rep.posts.map(p => `<div class="post"><div class="who">${esc(p.who.slice(1))} <span>${esc(p.who)}</span></div><div>${esc(p.text)}</div><div class="stats">♥ ${likes()} · ↻ ${likes()}</div></div>`).join('');
+  if (tab === 'social') body = renderFeed(rep);
   if (tab === 'diplo') body = rep.reactions.map(r => `<div class="reaction"><b>${esc(r.who)}:</b> ${esc(r.text)}</div>`).join('');
   if (tab === 'intel') {
     const rn = G.b.radar > 0 ? `${G.rival.nukes}` : `~${Math.max(0, G.rival.nukes + randi(-6, 6))}`;
@@ -1422,6 +1690,7 @@ function openReport(rep, tab = 'news') {
       <div class="stat"><small>Research</small><b>${ra ? `${esc(ra.name)} ${Math.floor(G.research.progress)}/${ra.cost}` : 'Idle'}</b></div>
       <div class="stat"><small>Your country intact</small><b>${Math.max(0, Math.round(G.integrity))}%</b></div>
     </div>
+    ${rep.events.filter(e => e.type === 'intel').length ? `<h3>Covert operations this week</h3><ul>${rep.events.filter(e => e.type === 'intel').map(e => `<li>${esc(e.msg)}</li>`).join('')}</ul>` : ''}
     ${G.rival.preparing && G.b.radar > 0 ? `<p class="neg"><b>⚠️ RADAR WARNING: ${R().short} is preparing to launch next turn! Use the red phone to de-escalate NOW.</b></p>` : ''}
     ${G.defcon === 1 && G.b.radar === 0 ? `<p class="note">At DEFCON 1 without radar, you won't see a launch coming. Consider researching Early Warning Radar.</p>` : ''}`;
   }
@@ -1488,7 +1757,7 @@ function tutorialSteps() {
     ['#hud-nukes', `You start with 35 nuclear weapons. Next to them are your money and how intact your country is. Earn money by trading, invading and diplomacy.`],
     ['#defcon', `This is the DEFCON meter. We start at DEFCON 5 (peace). Invasions, new silos and threats raise tension. At DEFCON 1, ${R().short} may launch at us!`],
     ['#phone', `The red phone is the hotline to ${R().capital}. When it rings, answer it! You can also call to de-escalate, warn them, or propose an arms treaty.`],
-    ['#cabinet', `The file cabinet holds Research, Diplomacy and Economy. Economy shows how you make your money, and its Build tab has silos, factories, missiles, nuclear power plants and more.`],
+    ['#cabinet', `The file cabinet holds Research, Diplomacy, Economy and Intelligence. Economy's Build tab has silos, factories, missiles, power plants and more, and every building shows up as a colored dot on the globe. Intelligence lets you run spy operations to influence countries.`],
     ['#btn-research', 'Research is also up here. Some buildings stay locked until you research them, so pick a project early!'],
     ['#btn-progress', 'Progress shows the date you started, today\'s date, and your timeline.'],
     ['#btn-next', 'When you\'re done, press Next Turn. Each turn is one week. Afterwards you\'ll see headlines, social media posts and diplomatic reactions.'],
@@ -1561,6 +1830,8 @@ const actions = {
   'globe-rival': () => flyTo(geoCenter(G.rivalId)),
   cabinet: openCabinet,
   research: openResearch,
+  intel: b => { modalOnClose = null; selectedCountry = null; updateMap(); openIntel(b.dataset.id); },
+  'run-op': b => runOp(b.dataset.key),
   diplomacy: openDiplomacy,
   'open-economy': b => openEconomy(b.dataset.tab),
   build: b => build(b.dataset.key, Number(b.dataset.n)),
